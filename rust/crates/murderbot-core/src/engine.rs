@@ -18,10 +18,6 @@ const EVONY_PKG_DEFAULT: &str = "com.topgamesinc.evony";
 const BACK_ARROW_REF: (i32, i32) = (80, 72);
 const CITY_GLOBE_REF: (i32, i32) = (994, 1790);
 const MARCH_BTN_REF: (i32, i32) = (810, 1830);
-const CITY_BUFF_ICON_REF: (i32, i32) = (74, 290);
-const TRUCE_ROW_REF: (i32, i32) = (540, 340);
-const SEARCH_ICON_REF: (i32, i32) = (74, 1520);
-const MAP_CENTER_REF: (i32, i32) = (540, 960);
 
 const PRESET_SLOTS_REF: &[(i32, i32)] = &[
     (100, 1700),
@@ -42,6 +38,7 @@ pub struct EngineState {
     pub raw_frames: HashMap<u16, RawFrame>,
     pub logs: VecDeque<LogEntry>,
     pub started_at: i64,
+    pub last_task_ts: HashMap<(String, String), i64>,
 }
 
 #[derive(Clone)]
@@ -68,6 +65,7 @@ impl BotEngine {
             raw_frames: HashMap::new(),
             logs: VecDeque::with_capacity(400),
             started_at: Local::now().timestamp(),
+            last_task_ts: HashMap::new(),
         };
 
         // 1) Load persisted Rust store if present
@@ -522,15 +520,104 @@ impl BotEngine {
         let cli = AdbClient::new(&acc.device);
         let mut joined = 0u32;
         let mut bosses = 0u32;
+        let mut gathered = 0u32;
+        let now = Local::now().timestamp();
 
+        let is_due = |last_map: &HashMap<(String, String), i64>, task: &str, every_secs: i64| -> bool {
+            let prev = last_map.get(&(id.clone(), task.to_string())).copied().unwrap_or(0);
+            now - prev >= every_secs.max(30)
+        };
+
+        // 1) Auto-Shield (respects cada_minutos)
+        if acc.tareas.escudo.activa {
+            let due = {
+                let st = self.state.read().await;
+                is_due(&st.last_task_ts, "escudo", (acc.tareas.escudo.cada_minutos as i64) * 60)
+            };
+            if due {
+                self.state.write().await.last_task_ts.insert((id.clone(), "escudo".into()), now);
+                let _ = crate::tasks::run_shield_renew(self, &acc, &cli).await;
+            }
+        }
+
+        // 2) Auto-Join Rallies
         if acc.modo == "rally" || acc.tareas.rally.activa {
             joined = self.run_rally_join(&acc, &cli).await;
         }
+
+        // 3) Boss Hunter / Rally Setter near alliance hive
         if acc.modo == "jefes" || acc.tareas.boss_hunt.activa {
             bosses = self.run_boss_hunt(&acc, &cli).await;
         }
-        if (acc.modo == "recolectar" || acc.tareas.recolectar.activa) && cfg.svs {
-            self.log(&acc.nombre, "🛡 Modo SvS activo: recolección bloqueada por seguridad").await;
+
+        // 4) Resource Gathering (blocked automatically during SvS)
+        if acc.modo == "recolectar" || acc.tareas.recolectar.activa {
+            if cfg.svs {
+                self.log(&acc.nombre, "🛡 Modo SvS activo: recolección bloqueada por seguridad").await;
+            } else {
+                gathered = crate::tasks::run_gather(self, &acc, &cli).await;
+            }
+        }
+
+        // 5) Periodic tasks: Stamina, Alliance Help, Dailies, Chests, Gold Levy, Beauty, Wheel, Train T1, Market
+        if acc.tareas.estamina.activa {
+            let due = {
+                let st = self.state.read().await;
+                is_due(&st.last_task_ts, "estamina", (acc.tareas.estamina.cada_minutos as i64) * 60)
+            };
+            if due {
+                self.state.write().await.last_task_ts.insert((id.clone(), "estamina".into()), now);
+                let _ = crate::tasks::run_stamina(self, &acc, &cli).await;
+            }
+        }
+        if acc.tareas.ayuda.activa {
+            let due = {
+                let st = self.state.read().await;
+                is_due(&st.last_task_ts, "ayuda", (acc.tareas.ayuda.cada_horas * 3600.0) as i64)
+            };
+            if due {
+                self.state.write().await.last_task_ts.insert((id.clone(), "ayuda".into()), now);
+                let _ = crate::tasks::run_alliance_help(self, &acc, &cli).await;
+            }
+        }
+        if acc.tareas.diarias.activa {
+            let due = {
+                let st = self.state.read().await;
+                is_due(&st.last_task_ts, "diarias", (acc.tareas.diarias.cada_horas * 3600.0) as i64)
+            };
+            if due {
+                self.state.write().await.last_task_ts.insert((id.clone(), "diarias".into()), now);
+                let _ = crate::tasks::run_daily_rewards(self, &acc, &cli).await;
+            }
+        }
+        if acc.tareas.cofres.activa {
+            let due = {
+                let st = self.state.read().await;
+                is_due(&st.last_task_ts, "cofres", (acc.tareas.cofres.cada_horas * 3600.0) as i64)
+            };
+            if due {
+                self.state.write().await.last_task_ts.insert((id.clone(), "cofres".into()), now);
+                let _ = crate::tasks::run_open_chests(self, &acc, &cli).await;
+            }
+        }
+        for (active, name, hours, tok, label) in [
+            (acc.tareas.recaudar.activa, "recaudar", acc.tareas.recaudar.cada_horas, "levy", "Recaudar oro"),
+            (acc.tareas.belleza.activa, "belleza", acc.tareas.belleza.cada_horas, "beauty", "Belleza"),
+            (acc.tareas.ruleta.activa, "ruleta", acc.tareas.ruleta.cada_horas, "wheel", "Ruleta"),
+            (acc.tareas.entrenar.activa, "entrenar", acc.tareas.entrenar.cada_horas, "train", "Entrenar T1"),
+            (acc.tareas.mercado.activa, "mercado", acc.tareas.mercado.cada_horas, "black_market", "Mercado negro"),
+        ] {
+            if !active {
+                continue;
+            }
+            let due = {
+                let st = self.state.read().await;
+                is_due(&st.last_task_ts, name, (hours * 3600.0) as i64)
+            };
+            if due {
+                self.state.write().await.last_task_ts.insert((id.clone(), name.into()), now);
+                let _ = crate::tasks::run_ocr_menu_task(self, &acc, &cli, tok, label).await;
+            }
         }
 
         {
@@ -539,7 +626,8 @@ impl BotEngine {
                 r.rallies_hoy += joined;
                 r.rallies_total += joined;
                 r.jefes_hoy += bosses;
-                r.last_action = format!("[LIVE] +{} rallies · +{} jefes", joined, bosses);
+                r.recolec_hoy += gathered;
+                r.last_action = format!("[LIVE] +{} rallies · +{} jefes · +{} recolec.", joined, bosses, gathered);
             }
         }
     }
