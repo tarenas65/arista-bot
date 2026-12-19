@@ -142,13 +142,14 @@ def read_gems(img):
 
 
 def screen_hint(img):
-    """Cheap text-based screen guess to corroborate the template FSM."""
-    texts = " ".join(t.lower() for t, _, _ in read_all(img)).lower()
-    if "disconnected" in texts or "someone login" in texts:
+    """Cheap text-based screen guess to corroborate the template FSM (EN + ES)."""
+    import i18n_ocr
+    texts = i18n_ocr.join_tokens(read_all(img))
+    if i18n_ocr.has_any(texts, "disconnect"):
         return "disconnect"
-    if "finish all" in texts and "use" in texts:
+    if ("finish all" in texts or "terminar todo" in texts) and i18n_ocr.has_any(texts, "use"):
         return "speedup_modal"
-    if "exit the game" in texts:
+    if i18n_ocr.has_any(texts, "exit_game"):
         return "exit_dialog"
     return None
 

@@ -30,12 +30,13 @@ CITY_BOX = (760, 1400, 1080, 1920)
 
 def is_city(texts):
     """True if the OCR text set looks like the city view (fixed bottom menus, no map
-    coords). Either the Alliance or Mail button is enough: they sit together bottom-right
-    but 'Alliance' OCR is flaky (a 'FOR SALE' badge overlays it), while 'Mail' reads
-    cleanly. The world map shows X:/Y: coords, which excludes it here."""
-    low = " ".join(str(t).lower() for t, *_ in texts)
+    coords). Supports English and Spanish ('Alliance'/'Alianza', 'Mail'/'Correo').
+    The world map shows X:/Y: coords, which excludes it here."""
+    import i18n_ocr
+    low = i18n_ocr.join_tokens(texts)
     flat = low.replace(" ", "")
-    return ("alliance" in low or "mail" in low) and ("x:0" not in flat and "y:0" not in flat)
+    has_nav = i18n_ocr.has_any(low, "alliance") or i18n_ocr.has_any(low, "mail")
+    return has_nav and ("x:0" not in flat and "y:0" not in flat)
 
 
 def is_worldmap(texts):

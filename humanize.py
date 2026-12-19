@@ -105,7 +105,8 @@ class Humanizer:
         self._clicks = deque(maxlen=self.cfg["click_window"])
 
     def _adb(self, *args):
-        subprocess.run(["adb", "-s", self.device, "shell", *map(str, args)], capture_output=True)
+        import adb_client
+        subprocess.run([adb_client.find_adb(), "-s", self.device, "shell", *map(str, args)], capture_output=True)
 
     def tap_point(self, px, py, radius=10, label=""):
         """Humanized tap around a POINT (jitter within +/-radius) — for point-based callers."""

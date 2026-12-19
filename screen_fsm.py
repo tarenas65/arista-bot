@@ -39,9 +39,11 @@ class DisconnectError(Exception):
 
 
 def _match(img, name):
+    import scale_ui
     t = cv2.imread(os.path.join(TDIR, name + ".png"))
     if t is None or img is None:
         return 0.0, (0, 0)
+    t = scale_ui.scale_template(t, scale_ui.frame_size(img))
     if img.shape[0] < t.shape[0] or img.shape[1] < t.shape[1]:
         return 0.0, (0, 0)
     r = cv2.matchTemplate(img, t, cv2.TM_CCOEFF_NORMED)

@@ -13,22 +13,26 @@ from __future__ import annotations
 import subprocess
 import time
 
+import adb_client
+import config
+import i18n_ocr
 import live_map
 import nav
 import ocr_read
+import scale_ui
 import shared_capture
 
-DEV = "127.0.0.1:5555"
-MARCH_XY = (810, 1830)      # gold "March" on the setup screen
-AUTO_JOIN_XY = (780, 1825)  # green "Auto-Join" on the war list
+DEV = config.DEVICE
+MARCH_XY = (810, 1830)      # gold "March" on the setup screen (1080x1920 ref)
+AUTO_JOIN_XY = (780, 1825)  # green "Auto-Join" on the war list (1080x1920 ref)
 
 
-def _cap():
-    return shared_capture.grab_wait(DEV, timeout=6)
+def _cap(device=None):
+    return shared_capture.grab_wait(device or DEV, timeout=6)
 
 
-def _tap(x, y, d=1.8):
-    subprocess.run(["adb", "-s", DEV, "shell", "input", "tap", str(int(x)), str(int(y))])
+def _tap(x, y, d=1.8, device=None):
+    subprocess.run([adb_client.find_adb(), "-s", device or DEV, "shell", "input", "tap", str(int(x)), str(int(y))])
     time.sleep(d)
 
 
@@ -60,8 +64,8 @@ def ensure_city(tries=6):
 
 
 def on_war_screen(img):
-    low = " ".join(str(t).lower() for t, *_ in ocr_read.read_all(img))
-    return "alliance war" in low and ("monster war" in low or "rallying" in low or "pvp war" in low)
+    low = i18n_ocr.join_tokens(ocr_read.read_all(img))
+    return i18n_ocr.has_any(low, "alliance_war") and i18n_ocr.has_any(low, "war_sub")
 
 
 def open_monster_war(tries=3):
@@ -75,12 +79,14 @@ def open_monster_war(tries=3):
         if not ensure_city():
             continue
         img = _cap()
-        a = _find(img, "alliance", xmin=820, ymin=1400)   # bottom-right Alliance button
+        wh = scale_ui.frame_size(img)
+        toks = ocr_read.read_all(img)
+        a = i18n_ocr.find_token(toks, "alliance", xmin=scale_ui.scale_x(820, wh), ymin=scale_ui.scale_y(1400, wh))
         if not a:
             continue
-        _tap(a[0], a[1] - 10)
+        _tap(a[0], a[1] - scale_ui.scale_y(10, wh))
         img = _cap()
-        w = _find(img, "alliance war")                    # menu item in the alliance panel
+        w = i18n_ocr.find_token(ocr_read.read_all(img), "alliance_war")
         if not w:
             continue
         _tap(*w)
@@ -90,18 +96,20 @@ def open_monster_war(tries=3):
 
 
 def read_rallies(img):
-    """Parse the Monster War list. Returns [{status, join_xy}] top-to-bottom. A card is
-    joinable when its right-side button reads 'Join'; 'Joined' means already in."""
+    """Parse the Monster War list (EN + ES, resolution-scaled). Returns [{status, join_xy}]
+    top-to-bottom. A card is joinable when its right-side button reads 'Join'/'Unirse';
+    'Joined'/'Unido' means already in."""
     if img is None:
         return []
+    wh = scale_ui.frame_size(img)
+    min_x = scale_ui.scale_x(780, wh)
     out = []
     for txt, (cx, cy), conf in ocr_read.read_all(img):
-        t = str(txt).strip().lower()
-        if conf < 0.5 or cx < 780:          # right-side buttons only
+        if conf < 0.5 or cx < min_x:        # right-side buttons only
             continue
-        if t == "join":
+        if i18n_ocr.is_exact_any(txt, "join"):
             out.append({"status": "joinable", "join_xy": (cx, cy)})
-        elif "joined" in t:
+        elif i18n_ocr.has_any(txt, "joined"):
             out.append({"status": "joined", "join_xy": None})
     out.sort(key=lambda r: r["join_xy"][1] if r["join_xy"] else 0)
     return out

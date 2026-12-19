@@ -46,11 +46,13 @@ def notify(msg, level="info", env=None, poster=_post, mac_runner=None):
     """Send `msg` to every configured channel. Returns list of channels reached.
     Never raises — a notification failure must not crash the bot."""
     import os
+    import sys
     env = env if env is not None else os.environ
     text = f"{_ICON.get(level, '•')} [evony-bot] {msg}"
     sent = []
 
-    if env.get(MAC_ENV, "1").strip() != "0":
+    default_mac = "1" if (sys.platform == "darwin" or mac_runner is not None) else "0"
+    if env.get(MAC_ENV, default_mac).strip() != "0":
         runner = mac_runner or (lambda a: subprocess.run(a, capture_output=True, timeout=5))
         try:
             _mac_banner("evony-bot", msg, level, runner)

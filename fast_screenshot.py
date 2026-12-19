@@ -4,12 +4,15 @@ import time
 import cv2
 import numpy as np
 
-DEVICE = "127.0.0.1:5555"
+import adb_client
+import config
+
+DEVICE = config.DEVICE
 
 
 def _adb_out(device, *args):
     return subprocess.run(
-        ["adb", "-s", device, "exec-out", *args], capture_output=True
+        [adb_client.find_adb(), "-s", device, "exec-out", *args], capture_output=True
     ).stdout
 
 

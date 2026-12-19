@@ -5,6 +5,10 @@ import os
 ADB_TARGET = os.environ.get("ADB_TARGET", "127.0.0.1:5555")
 DEVICE = ADB_TARGET
 
+# Evony Android package (Google Play default on Windows BlueStacks; override for Flexion/AppGallery).
+EVONY_PKG = os.environ.get("EVONY_PKG", "com.topgamesinc.evony")
+GAME_LANG = os.environ.get("EVONY_LANG", "auto")  # "es" | "en" | "auto"
+
 TARGET_OWN = 1_000_000_000
 TRAIN_QTY = 269228
 

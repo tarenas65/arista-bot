@@ -18,10 +18,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PY = str(HERE / ".venv" / "bin" / "python")
+PY = sys.executable
 
 # module -> env overrides (run_bot gates its self-test behind a flag)
 PURE = [
+    "adb_client", "scale_ui", "i18n_ocr", "multi_account", "fast_rally", "boss_hunter",
     "humanize", "notify", "macro_schedule",
     "auto_shield", "daily_collect", "alliance", "base_dev",
     "gather", "rally_join", "monster",

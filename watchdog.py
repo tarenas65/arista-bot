@@ -4,9 +4,13 @@ import time
 
 import cv2
 
+import adb_client
+import config
+import scale_ui
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEVICE = "127.0.0.1:5555"
-PKG = "com.topgamesinc.evony.flexion"
+DEVICE = config.DEVICE
+PKG = config.EVONY_PKG
 
 # Any one of these matching means we're on a known, live game screen.
 ANCHORS = ("train_btn_idle", "speedup_btn", "warriors_title", "barracks_bldg",
@@ -17,6 +21,7 @@ def _match(img, name, templates_dir):
     t = cv2.imread(os.path.join(templates_dir, name + ".png"))
     if t is None or img is None:
         return 0.0
+    t = scale_ui.scale_template(t, scale_ui.frame_size(img))
     if img.shape[0] < t.shape[0] or img.shape[1] < t.shape[1]:
         return 0.0
     r = cv2.matchTemplate(img, t, cv2.TM_CCOEFF_NORMED)
@@ -33,7 +38,7 @@ def healthy(img, templates_dir=None, min_score=0.85):
 
 def is_app_running(device=DEVICE, pkg=PKG):
     out = subprocess.run(
-        ["adb", "-s", device, "shell", "pidof", pkg], capture_output=True, text=True
+        [adb_client.find_adb(), "-s", device, "shell", "pidof", pkg], capture_output=True, text=True
     ).stdout.strip()
     return bool(out)
 

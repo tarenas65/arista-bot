@@ -17,7 +17,10 @@ import time
 import cv2
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import adb_client
+import config
 import game_hud
+import i18n_ocr
 import nav
 import ocr_read
 import orchestrator
@@ -25,7 +28,7 @@ import screen_fsm
 import shared_capture
 import vision_db
 
-DEV = "127.0.0.1:5555"
+DEV = config.DEVICE
 _last_hud = [0.0]
 
 
@@ -74,24 +77,13 @@ def exit_ideal_land(tries=3):
 # Strong purchase-popup signals. "chf" (the price) is the reliable one — every purchase
 # modal shows a CHF price and the bare city never does. Avoid generic words like "deal"
 # or "for sale" (the Alliance button carries a FOR SALE badge -> false positive).
-SALE_WORDS = ("chf", "purchase", "%return", "unlock privileges", "flash sale",
-              "tech leap", "super value", "running of the bulls", "bounty cave",
-              "daily gems for", "right of mining")
+SALE_WORDS = i18n_ocr.TOKENS["sale_words"]
 
 
-BANNER_WORDS = ("congratulations", "obtained", "you have received", "reward received",
-                "subordinate city", "all accept", "revival time", "instant heal",
-                "post-war revival", "daily rewards", "sign-in reward", "advanced daily")
+BANNER_WORDS = i18n_ocr.TOKENS["banner_words"]
 
 
-# Promotional PACK / coupon notices that stack on launch and block rally/mail nav.
-# These are NOT caught by SALE_WORDS (the coupon modal shows no CHF price), so the bot
-# would otherwise get stuck and MISS RALLIES. Words chosen to appear ONLY on the pack
-# modal, never on the bare city (avoid "login gifts"/"quests"/"event" — those are city
-# HUD buttons). Close via the learned modal cross, then Back. (User rule: pack notices
-# -> cross button, never Buy.)
-PACK_WORDS = ("package coupon", "coupon will expire", "double down", "remaining claims",
-              "privilege rewards")
+PACK_WORDS = i18n_ocr.TOKENS["pack_words"]
 COUPON_MODAL_X = (955, 405)   # cross of the centered coupon/event modal — never the Buy (center-bottom)
 
 
@@ -104,16 +96,16 @@ def has_confirm_dialog(img):
     NEVER confirmed (a blind Confirm would spend a speedup / gems / resources)."""
     if img is None:
         return False
-    low = " ".join(str(t).lower() for t, *_ in ocr_read.read_all(img, box=CONFIRM_BOX, cache=True))
-    return "cancel" in low and "confirm" in low
+    low = i18n_ocr.join_tokens(ocr_read.read_all(img, box=CONFIRM_BOX, cache=True))
+    return i18n_ocr.has_any(low, "cancel") and i18n_ocr.has_any(low, "confirm")
 
 
 def has_popup(img):
     """True if a purchase modal, reward/menu overlay, or a Cancel/Confirm dialog is over
     the city. These are CENTERED and leave Mail visible (so is_city can't see them) —
     detect by price/title/buttons. All of them block mapping and must be dismissed."""
-    low = " ".join(str(t).lower() for t, *_ in ocr_read.read_all(img))
-    return any(w in low for w in SALE_WORDS) or any(w in low for w in BANNER_WORDS) or has_confirm_dialog(img)
+    low = i18n_ocr.join_tokens(ocr_read.read_all(img))
+    return i18n_ocr.has_any(low, "sale_words") or i18n_ocr.has_any(low, "banner_words") or has_confirm_dialog(img)
 
 
 def clear_popups(max_iters=10):
@@ -185,7 +177,7 @@ def safe_back(settle=0.9):
         return True
     return False
 ROOT = os.path.dirname(os.path.abspath(__file__))
-PKG = "com.topgamesinc.evony.flexion"
+PKG = config.EVONY_PKG
 
 
 def game_foreground():
