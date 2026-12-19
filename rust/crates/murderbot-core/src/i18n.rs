@@ -57,6 +57,46 @@ fn variants(key: &str) -> &'static [&'static str] {
         ],
         "join" => &["join", "unirse", "unir"],
         "joined" => &["joined", "unido", "unidos"],
+        "auto_join" => &[
+            "auto-join",
+            "auto join",
+            "autounirse",
+            "unirse auto",
+            "union automatica",
+        ],
+        "monthly_card" => &[
+            "rally monthly card",
+            "monthly card",
+            "rally card",
+            "tarjeta mensual de rally",
+            "tarjeta mensual",
+            "tarjeta de rally",
+            "privilege card",
+            "tarjeta de privilegio",
+            "auto-join card",
+            "unlock auto-join",
+            "desbloquear autounirse",
+            "membership",
+            "membresia",
+        ],
+        "sale_popup" => &[
+            "subscribe",
+            "suscribirse",
+            "purchase",
+            "flash sale",
+            "oferta relampago",
+            "super value",
+            "super valor",
+            "limited offer",
+            "oferta limitada",
+            "on sale",
+            "en oferta",
+            "chf",
+            "eur",
+            "usd",
+            "€",
+            "$",
+        ],
         "march" => &["march", "marchar"],
         "preset" => &["preset", "preajuste", "preestablecido"],
         "attack" => &["attack", "atacar"],
@@ -139,6 +179,32 @@ pub fn is_city(toks: &[OcrToken]) -> bool {
 pub fn is_worldmap(toks: &[OcrToken]) -> bool {
     let flat = join_tokens(toks).replace(' ', "");
     flat.contains("x:0") || flat.contains("y:0")
+}
+
+/// True when the Rally Monthly Card / Auto-Join upsell or privilege membership popup is on screen.
+pub fn is_monthly_card(low: &str) -> bool {
+    has_any(low, "monthly_card") || (has_any(low, "auto_join") && has_any(low, "sale_popup"))
+}
+
+/// Parse right-column rally Join buttons strictly ABOVE the bottom Auto-Join bar (y <= 1640 ref).
+pub fn parse_join_buttons(toks: &[OcrToken], wh: (u32, u32)) -> Vec<(i32, i32)> {
+    let min_x = crate::scale_ui::scale_x(740, wh.0);
+    let min_y = crate::scale_ui::scale_y(200, wh.1);
+    let max_y = crate::scale_ui::scale_y(1640, wh.1);
+    let mut pts: Vec<(i32, i32)> = toks
+        .iter()
+        .filter(|t| {
+            t.conf >= 0.5
+                && t.x >= min_x
+                && t.y >= min_y
+                && t.y <= max_y
+                && is_exact_any(&t.text, "join")
+                && !has_any(&t.text, "auto_join")
+        })
+        .map(|t| (t.x, t.y))
+        .collect();
+    pts.sort_by_key(|p| p.1);
+    pts
 }
 
 pub fn extract_shield(toks: &[OcrToken]) -> Option<String> {
@@ -229,5 +295,25 @@ mod tests {
         assert!(has_any("TruceAgreement", "truce_agreement"));
         assert_eq!(canonical_boss("Nv.14 Cerbero"), Some("cerberus"));
         assert!((parse_shield_hours("2d 17:30").unwrap() - 65.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn detects_monthly_card_and_ignores_bottom_auto_join() {
+        assert!(is_monthly_card("rally monthly card $9.99"));
+        assert!(is_monthly_card("RallyMonthlyCard"));
+        assert!(is_monthly_card("Tarjeta Mensual de Rally €9.99"));
+        assert!(is_monthly_card("auto-join €4.99"));
+        assert!(!is_monthly_card("alliance war monster war join joined"));
+
+        // 540x960 frame: y=1640 ref -> 820px; bottom Auto-Join sits around y=910px
+        let toks = vec![
+            OcrToken { text: "Join".into(), x: 430, y: 260, conf: 0.95 },
+            OcrToken { text: "Unirse".into(), x: 430, y: 420, conf: 0.91 },
+            OcrToken { text: "Join".into(), x: 430, y: 905, conf: 0.96 }, // bottom Auto-Join bar -> ignored!
+            OcrToken { text: "Auto-Join".into(), x: 410, y: 912, conf: 0.95 },
+            OcrToken { text: "Join".into(), x: 120, y: 300, conf: 0.95 }, // left column -> ignored!
+        ];
+        let pts = parse_join_buttons(&toks, (540, 960));
+        assert_eq!(pts, vec![(430, 260), (430, 420)]);
     }
 }

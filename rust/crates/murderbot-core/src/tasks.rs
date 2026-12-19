@@ -27,12 +27,15 @@ const PRESET_SLOTS_REF: &[(i32, i32)] = &[
 
 /// Ensure the account is on the bare City screen (never taps Quit or Buy).
 pub async fn ensure_city(eng: &BotEngine, acc: &AccountConfig, cli: &AdbClient) -> Option<(u32, u32)> {
-    for _ in 0..4 {
+    for attempt in 0..6 {
         let Ok((frame, toks)) = eng.probe_account(&acc.id).await else { return None };
         let wh = (frame.width, frame.height);
         let low = i18n::join_tokens(&toks);
         if i18n::has_any(&low, "disconnect") {
             return None;
+        }
+        if eng.dismiss_popup(cli, wh, &toks).await {
+            continue;
         }
         if i18n::is_city(&toks) {
             return Some(wh);
@@ -43,8 +46,12 @@ pub async fn ensure_city(eng: &BotEngine, acc: &AccountConfig, cli: &AdbClient) 
             sleep(Duration::from_millis(1300)).await;
             continue;
         }
-        let (bx, by) = scale_ui::scale_pt(BACK_ARROW_REF, wh);
-        let _ = cli.tap(bx, by).await;
+        if attempt % 2 == 0 {
+            let (bx, by) = scale_ui::scale_pt(BACK_ARROW_REF, wh);
+            let _ = cli.tap(bx, by).await;
+        } else {
+            let _ = cli.back().await;
+        }
         sleep(Duration::from_millis(850)).await;
     }
     None

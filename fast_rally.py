@@ -23,10 +23,13 @@ import scale_ui
 import screen_fsm
 
 # Reference coordinates at 1080x1920 (automatically scaled to 540x960 or any frame size)
-RALLY_BUTTON_STRIP_BOX = (740, 200, 1080, 1750)
+# Strictly above the bottom Auto-Join bar (y ~ 1750..1880) so Auto-Join is never tapped as Join
+RALLY_BUTTON_STRIP_BOX = (740, 200, 1080, 1650)
 WAR_HEADER_BOX = (80, 30, 1000, 260)
-MARCH_SETUP_BOX = (0, 1350, 1080, 1920)
+MARCH_SETUP_BOX = (0, 1320, 1080, 1920)
 MARCH_BTN_REF = (810, 1830)
+POPUP_TOP_X_REF = (1016, 48)
+MODAL_CLOSE_X_REF = (955, 405)
 PRESET_SLOTS_REF = {
     1: (100, 1700),
     2: (210, 1700),
@@ -49,11 +52,15 @@ class FastRallyConfig:
 
 
 def parse_war_buttons(ocr_tokens, frame_wh: tuple[int, int]) -> list[dict]:
-    """Parse right-column Join/Joined buttons (EN + ES) sorted top-to-bottom."""
+    """Parse right-column Join/Joined buttons (EN + ES) strictly above the bottom Auto-Join bar."""
     min_x = scale_ui.scale_x(760, frame_wh)
+    min_y = scale_ui.scale_y(200, frame_wh)
+    max_y = scale_ui.scale_y(1640, frame_wh)
     out = []
     for txt, (cx, cy), conf in (ocr_tokens or []):
-        if conf < 0.5 or cx < min_x:
+        if conf < 0.5 or cx < min_x or cy < min_y or cy > max_y:
+            continue
+        if i18n_ocr.has_any(txt, "auto_join"):
             continue
         if i18n_ocr.is_exact_any(txt, "join"):
             out.append({"status": "joinable", "join_xy": (cx, cy)})
@@ -93,19 +100,65 @@ class FastRallyRunner:
         except TypeError:
             return self.read_all(img)
 
+    def _back(self, delay: float = 0.7) -> None:
+        if hasattr(self.adb, "back"):
+            self.adb.back()
+        elif hasattr(self.adb, "shell"):
+            self.adb.shell("input", "keyevent", "4")
+        self.sleep(delay)
+
+    def dismiss_popup(self, img, toks=None) -> bool:
+        """Safely dismiss Rally Monthly Card / purchase / exit dialogs (never taps Buy/Quit)."""
+        import nav
+        if img is None:
+            return False
+        wh = scale_ui.frame_size(img)
+        if toks is None:
+            toks = self._ocr(img)
+        low = i18n_ocr.join_tokens(toks)
+        if i18n_ocr.has_any(low, "exit_game"):
+            cx, cy = i18n_ocr.find_token(toks, "cancel") or scale_ui.scale_point(nav.EXIT_CANCEL, wh)
+            self._tap(cx, cy, delay=0.6)
+            return True
+        if not (i18n_ocr.is_monthly_card(low) or i18n_ocr.has_any(low, "sale_words")):
+            return False
+        # 1) Android Back closes Rally Monthly Card / Store modals without risking Buy
+        self._back(delay=0.7)
+        img2 = self._cap()
+        if img2 is None:
+            return True
+        low2 = i18n_ocr.join_tokens(self._ocr(img2))
+        if not (i18n_ocr.is_monthly_card(low2) or i18n_ocr.has_any(low2, "sale_words")):
+            return True
+        # 2) Top-right close X fallback (never Buy)
+        x1, y1 = scale_ui.scale_point(POPUP_TOP_X_REF, wh)
+        self._tap(x1, y1, delay=0.6)
+        img3 = self._cap()
+        if img3 is None:
+            return True
+        low3 = i18n_ocr.join_tokens(self._ocr(img3))
+        if i18n_ocr.is_monthly_card(low3) or i18n_ocr.has_any(low3, "sale_words"):
+            mx, my = scale_ui.scale_point(MODAL_CLOSE_X_REF, wh)
+            self._tap(mx, my, delay=0.45)
+            bx, by = scale_ui.scale_point(nav.BACK_ARROW, wh)
+            self._tap(bx, by, delay=0.55)
+        return True
+
     def on_war_screen(self, img) -> bool:
         if img is None:
             return False
         wh = scale_ui.frame_size(img)
         hdr = self._ocr(img, scale_ui.scale_box(WAR_HEADER_BOX, wh))
         low = i18n_ocr.join_tokens(hdr)
+        if i18n_ocr.is_monthly_card(low):
+            return False
         return i18n_ocr.has_any(low, "alliance_war") or i18n_ocr.has_any(low, "war_sub")
 
-    def ensure_city(self, tries: int = 5) -> bool:
-        """Safely back out of City Buff / menus to the bare City view (never taps Quit/Buy)."""
+    def ensure_city(self, tries: int = 6) -> bool:
+        """Safely back out of City Buff / Rally Monthly Card / menus to the bare City view."""
         import nav
         self._last_city = None
-        for _ in range(tries):
+        for attempt in range(tries):
             img = self._cap()
             if img is None or self.is_disconnect(img):
                 return False
@@ -115,6 +168,8 @@ class FastRallyRunner:
                 self._tap(cx, cy, delay=0.6)
                 continue
             toks = self._ocr(img)
+            if self.dismiss_popup(img, toks):
+                continue
             if nav.is_city(toks):
                 self._last_city = (img, toks)
                 return True
@@ -122,9 +177,11 @@ class FastRallyRunner:
                 gx, gy = scale_ui.scale_point(nav.CITY_GLOBE, wh)
                 self._tap(gx, gy, delay=1.1)
                 continue
-            # Top-left in-game back arrow (safer than Android Back — won't trigger Quit dialog)
-            bx, by = scale_ui.scale_point(nav.BACK_ARROW, wh)
-            self._tap(bx, by, delay=0.8)
+            if attempt % 2 == 0:
+                bx, by = scale_ui.scale_point(nav.BACK_ARROW, wh)
+                self._tap(bx, by, delay=0.8)
+            else:
+                self._back(delay=0.8)
         img = self._cap()
         if img is None:
             return False
@@ -200,7 +257,13 @@ class FastRallyRunner:
         wh = scale_ui.frame_size(img)
         toks = self._ocr(img, scale_ui.scale_box(MARCH_SETUP_BOX, wh))
         low = i18n_ocr.join_tokens(toks)
-        if not (i18n_ocr.has_any(low, "march") or i18n_ocr.has_any(low, "preset")):
+        on_setup = (
+            (i18n_ocr.has_any(low, "march") or i18n_ocr.has_any(low, "preset"))
+            and not i18n_ocr.is_monthly_card(low)
+            and not i18n_ocr.has_any(low, "auto_join")
+        )
+        if not on_setup:
+            self.dismiss_popup(img)
             return False
 
         if self.cfg.preset_slot in PRESET_SLOTS_REF:
@@ -241,6 +304,7 @@ def _selftest() -> bool:
         ("Unirse", (430, 360), 0.92),
         ("Unido", (430, 500), 0.90),
         ("Unirse", (430, 220), 0.95),
+        ("Unirse", (430, 910), 0.95),   # bottom Auto-Join bar (> 820) -> ignored
         ("Unirse", (120, 220), 0.95),   # left column noise -> ignored (< 380)
     ]
     parsed = parse_war_buttons(es_tokens, (540, 960))

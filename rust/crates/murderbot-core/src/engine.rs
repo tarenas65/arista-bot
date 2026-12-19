@@ -55,8 +55,14 @@ pub async fn human_tap(cli: &AdbClient, x: i32, y: i32, pause_lo_ms: i32, pause_
 
 const EVONY_PKG_DEFAULT: &str = "com.topgamesinc.evony";
 const BACK_ARROW_REF: (i32, i32) = (80, 72);
+const EXIT_CANCEL_REF: (i32, i32) = (360, 1134);
+const POPUP_TOP_X_REF: (i32, i32) = (1016, 48);
+const MODAL_CLOSE_X_REF: (i32, i32) = (955, 405);
 const CITY_GLOBE_REF: (i32, i32) = (994, 1790);
 const MARCH_BTN_REF: (i32, i32) = (810, 1830);
+// Strictly above the bottom Auto-Join bar (y ~ 1750..1880) so Auto-Join is never scanned as Join
+const RALLY_STRIP_REF: (i32, i32, i32, i32) = (740, 200, 1080, 1650);
+const MARCH_SETUP_BOX_REF: (i32, i32, i32, i32) = (0, 1320, 1080, 1920);
 
 const PRESET_SLOTS_REF: &[(i32, i32)] = &[
     (100, 1700),
@@ -308,6 +314,8 @@ impl BotEngine {
         let disconnected = i18n::has_any(&low, "disconnect");
         let screen = if disconnected {
             "disconnect"
+        } else if i18n::is_monthly_card(&low) {
+            "monthly_card"
         } else if i18n::has_any(&low, "city_buff") || i18n::has_any(&low, "truce_agreement") {
             "city_buff"
         } else if i18n::has_any(&low, "alliance_war") && i18n::has_any(&low, "war_sub") {
@@ -397,13 +405,64 @@ impl BotEngine {
         Ok((frame, toks))
     }
 
-    async fn navigate_to_alliance_war(&self, _acc: &AccountConfig, cli: &AdbClient) -> bool {
-        for _ in 0..3 {
+    /// Safely dismiss blocking popups (Rally Monthly Card, purchase/deal modals, Exit Game dialog).
+    /// Strictly gem-safe: never taps Buy/Confirm/Quit — only Android Back, top-right X, or Cancel.
+    pub async fn dismiss_popup(&self, cli: &AdbClient, wh: (u32, u32), toks: &[OcrToken]) -> bool {
+        let low = i18n::join_tokens(toks);
+        if i18n::has_any(&low, "exit_game") {
+            let (cx, cy) = i18n::find_token(toks, "cancel", 0.45, 0, 0, false)
+                .unwrap_or_else(|| scale_ui::scale_pt(EXIT_CANCEL_REF, wh));
+            human_tap(cli, cx, cy, 550, 850).await;
+            return true;
+        }
+        if !i18n::is_monthly_card(&low) && !i18n::has_any(&low, "sale_popup") {
+            return false;
+        }
+
+        // 1) Try Android Back first (closes Rally Monthly Card & Store modals cleanly without tapping Buy)
+        let _ = cli.back().await;
+        sleep(Duration::from_millis(700)).await;
+
+        let Ok((_, t2)) = self.fast_ocr(cli, None).await else { return true };
+        let l2 = i18n::join_tokens(&t2);
+        if !i18n::is_monthly_card(&l2) && !i18n::has_any(&l2, "sale_popup") {
+            return true;
+        }
+
+        // 2) Full-screen purchase/card modals that ignore Android Back -> tap top-right close X (never Buy)
+        let (x1, y1) = scale_ui::scale_pt(POPUP_TOP_X_REF, wh);
+        human_tap(cli, x1, y1, 550, 800).await;
+
+        let Ok((_, t3)) = self.fast_ocr(cli, None).await else { return true };
+        let l3 = i18n::join_tokens(&t3);
+        if !i18n::is_monthly_card(&l3) && !i18n::has_any(&l3, "sale_popup") {
+            return true;
+        }
+
+        // 3) Centered modal X + top-left in-game back arrow fallback
+        let (mx, my) = scale_ui::scale_pt(MODAL_CLOSE_X_REF, wh);
+        human_tap(cli, mx, my, 400, 600).await;
+        let (bx, by) = scale_ui::scale_pt(BACK_ARROW_REF, wh);
+        human_tap(cli, bx, by, 500, 750).await;
+        true
+    }
+
+    async fn navigate_to_alliance_war(&self, acc: &AccountConfig, cli: &AdbClient) -> bool {
+        for attempt in 0..6 {
             let Ok((frame, toks)) = self.fast_ocr(cli, None).await else { return false };
             let wh = (frame.width, frame.height);
             let low = i18n::join_tokens(&toks);
             if i18n::has_any(&low, "disconnect") {
                 return false;
+            }
+            if i18n::is_monthly_card(&low) || i18n::has_any(&low, "exit_game") || i18n::has_any(&low, "sale_popup") {
+                let was_card = i18n::is_monthly_card(&low);
+                if self.dismiss_popup(cli, wh, &toks).await {
+                    if was_card {
+                        self.log(&acc.nombre, "✖ Cerrada pantalla Rally Monthly Card").await;
+                    }
+                    continue;
+                }
             }
             if i18n::has_any(&low, "alliance_war") && i18n::has_any(&low, "war_sub") {
                 return true;
@@ -431,8 +490,14 @@ impl BotEngine {
                 human_tap(cli, gx, gy, 900, 1450).await;
                 continue;
             }
-            let (bx, by) = scale_ui::scale_pt(BACK_ARROW_REF, wh);
-            human_tap(cli, bx, by, 600, 1050).await;
+            if attempt % 2 == 0 {
+                let (bx, by) = scale_ui::scale_pt(BACK_ARROW_REF, wh);
+                human_tap(cli, bx, by, 600, 1050).await;
+            } else {
+                // Safe because we already confirmed we are not on bare City
+                let _ = cli.back().await;
+                sleep(Duration::from_millis(750)).await;
+            }
         }
         false
     }
@@ -443,30 +508,89 @@ impl BotEngine {
             return 0;
         }
         let mut joined = 0u32;
+        let mut consecutive_misses = 0u8;
         let max_m = acc.tareas.rally.por_vuelta.saturating_sub(acc.tareas.rally.reserva_marchas).max(1);
         for _ in 0..max_m.min(6) {
-            // Cropped OCR ONLY on the right-side button strip (x: 740..1080) -> 3-4x faster!
-            let Ok((frame, toks)) = self.fast_ocr(cli, Some((740, 200, 1080, 1750))).await else { break };
+            // Cropped OCR ONLY on the right-side Join strip ABOVE the bottom Auto-Join bar
+            let Ok((frame, toks)) = self.fast_ocr(cli, Some(RALLY_STRIP_REF)).await else { break };
             let wh = (frame.width, frame.height);
-            let min_x = scale_ui::scale_x(740, wh.0);
-            let mut join_pts: Vec<(i32, i32)> = toks
-                .iter()
-                .filter(|t| t.conf >= 0.5 && t.x >= min_x && i18n::is_exact_any(&t.text, "join"))
-                .map(|t| (t.x, t.y))
-                .collect();
-            join_pts.sort_by_key(|p| p.1);
-            let Some((jx, jy)) = join_pts.first().copied() else { break };
+            let strip_low = i18n::join_tokens(&toks);
+            if i18n::is_monthly_card(&strip_low) {
+                self.dismiss_popup(cli, wh, &toks).await;
+                self.log(&acc.nombre, "✖ Cerrada pantalla Rally Monthly Card").await;
+                continue;
+            }
+            let join_pts = i18n::parse_join_buttons(&toks, wh);
+            let Some((jx, jy)) = join_pts.first().copied() else {
+                // Verify we aren't blocked by a Rally Monthly Card / popup before stopping
+                if let Ok((_, full_toks)) = self.fast_ocr(cli, None).await {
+                    let full_low = i18n::join_tokens(&full_toks);
+                    if i18n::is_monthly_card(&full_low) || i18n::has_any(&full_low, "sale_popup") {
+                        self.dismiss_popup(cli, wh, &full_toks).await;
+                        self.log(&acc.nombre, "✖ Cerrado popup que bloqueaba Alliance War").await;
+                        continue;
+                    }
+                }
+                break;
+            };
 
-            human_tap(cli, jx, jy, 450, 820).await;
+            human_tap(cli, jx, jy, 500, 820).await;
 
-            // Select preset slot (1..8) -> March (humanized jitter + natural rhythm)
+            // CRITICAL: Verify March Setup screen actually opened before tapping Preset / March!
+            // Blindly tapping MARCH_BTN_REF (810, 1830) while still on Alliance War hits the
+            // "Auto-Join" button (780, 1825), which triggers the Rally Monthly Card popup!
+            let is_march_setup = |mtoks: &[OcrToken]| -> bool {
+                let mlow = i18n::join_tokens(mtoks);
+                (i18n::has_any(&mlow, "march") || i18n::has_any(&mlow, "preset"))
+                    && !i18n::is_monthly_card(&mlow)
+                    && !i18n::has_any(&mlow, "auto_join")
+            };
+
+            let mut mtoks = match self.fast_ocr(cli, Some(MARCH_SETUP_BOX_REF)).await {
+                Ok((_, t)) => t,
+                Err(_) => break,
+            };
+            if !is_march_setup(&mtoks) {
+                let mlow = i18n::join_tokens(&mtoks);
+                if !i18n::is_monthly_card(&mlow) {
+                    sleep(Duration::from_millis(450)).await;
+                    if let Ok((_, t_retry)) = self.fast_ocr(cli, Some(MARCH_SETUP_BOX_REF)).await {
+                        mtoks = t_retry;
+                    }
+                }
+            }
+            if !is_march_setup(&mtoks) {
+                // March Setup did NOT open (rally expired, marches full, low stamina, or popup).
+                // Never tap Preset/March blindly — dismiss any popup and skip safely.
+                if let Ok((_, full_toks)) = self.fast_ocr(cli, None).await {
+                    if self.dismiss_popup(cli, wh, &full_toks).await {
+                        self.log(&acc.nombre, "✖ Cerrada pantalla Rally Monthly Card / popup").await;
+                    }
+                }
+                consecutive_misses += 1;
+                if consecutive_misses >= 2 {
+                    break;
+                }
+                continue;
+            }
+            consecutive_misses = 0;
+
+            // Select preset slot (1..8) -> March (using OCR-located March button when available)
             let slot = (acc.tareas.rally.preset as usize).saturating_sub(1);
             if let Some(&pref) = PRESET_SLOTS_REF.get(slot) {
                 let (px, py) = scale_ui::scale_pt(pref, wh);
                 human_tap(cli, px, py, 320, 620).await;
             }
-            let (mx, my) = scale_ui::scale_pt(MARCH_BTN_REF, wh);
-            human_tap(cli, mx, my, 420, 800).await;
+            let (mx, my) = i18n::find_token(
+                &mtoks,
+                "march",
+                0.5,
+                scale_ui::scale_x(550, wh.0),
+                scale_ui::scale_y(1650, wh.1),
+                true,
+            )
+            .unwrap_or_else(|| scale_ui::scale_pt(MARCH_BTN_REF, wh));
+            human_tap(cli, mx, my, 450, 800).await;
             joined += 1;
         }
         if joined > 0 {

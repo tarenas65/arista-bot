@@ -30,7 +30,13 @@ TOKENS: dict[str, tuple[str, ...]] = {
     "joined": ("joined", "unido", "unidos"),
     "march": ("march", "marchar"),
     "preset": ("preset", "preajuste", "preestablecido"),
-    "auto_join": ("auto-join", "auto join", "autounirse", "unirse auto"),
+    "auto_join": ("auto-join", "auto join", "autounirse", "unirse auto", "union automatica"),
+    "monthly_card": (
+        "rally monthly card", "monthly card", "rally card",
+        "tarjeta mensual de rally", "tarjeta mensual", "tarjeta de rally",
+        "privilege card", "tarjeta de privilegio", "auto-join card",
+        "unlock auto-join", "desbloquear autounirse", "membership", "membresia",
+    ),
 
     # Boss Hunting / Rally Creation
     "attack": ("attack", "atacar"),
@@ -153,6 +159,11 @@ def find_token(ocr_tokens, key: str, min_conf: float = 0.5,
         if matched:
             return (cx, cy)
     return None
+
+
+def is_monthly_card(text: str) -> bool:
+    """True when the Rally Monthly Card / Auto-Join upsell popup is visible."""
+    return has_any(text, "monthly_card") or (has_any(text, "auto_join") and has_any(text, "sale_words"))
 
 
 def canonical_boss(name: str) -> str | None:
