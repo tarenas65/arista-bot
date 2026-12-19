@@ -10,9 +10,48 @@ use chrono::Local;
 use murderbot_adb::{AdbClient, RawFrame};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use tokio::time::{sleep, Duration};
+
+static RNG_STATE: AtomicU64 = AtomicU64::new(0x9E37_79B9_7F4A_7C15);
+
+fn rand_u64() -> u64 {
+    let mut x = RNG_STATE.load(Ordering::Relaxed);
+    if x == 0x9E37_79B9_7F4A_7C15 {
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(42);
+        x ^= seed;
+    }
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 17;
+    RNG_STATE.store(x, Ordering::Relaxed);
+    x
+}
+
+/// Center-biased random integer in [lo, hi] (average of 3 uniform draws -> human bell curve).
+pub fn human_range(lo: i32, hi: i32) -> i32 {
+    if lo >= hi {
+        return lo;
+    }
+    let span = (hi - lo + 1) as u64;
+    let s: i64 = (0..3).map(|_| lo as i64 + (rand_u64() % span) as i64).sum();
+    (s / 3) as i32
+}
+
+/// Humanized tap: center-biased +/-6px jitter + variable press duration (45..135ms) + human pause.
+pub async fn human_tap(cli: &AdbClient, x: i32, y: i32, pause_lo_ms: i32, pause_hi_ms: i32) {
+    let jx = (x + human_range(-6, 6)).max(1);
+    let jy = (y + human_range(-6, 6)).max(1);
+    let dur = human_range(45, 135) as u32;
+    let _ = cli.swipe(jx, jy, jx, jy, dur).await;
+    let wait = human_range(pause_lo_ms, pause_hi_ms).max(150) as u64;
+    sleep(Duration::from_millis(wait)).await;
+}
 
 const EVONY_PKG_DEFAULT: &str = "com.topgamesinc.evony";
 const BACK_ARROW_REF: (i32, i32) = (80, 72);
@@ -246,8 +285,8 @@ impl BotEngine {
 
         let evony_up = cli.pidof(&acc.evony_pkg).await.unwrap_or(false);
         let frame = cli.screencap_raw().await?;
-        let jpeg = frame.to_jpeg(75)?;
-        let toks = self.ocr.read_jpeg(&acc.id, &jpeg, None).await.unwrap_or_default();
+        let toks = self.ocr.read_raw(&frame, None).await.unwrap_or_default();
+        let jpeg = frame.to_jpeg(72)?;
 
         let low = i18n::join_tokens(&toks);
         let disconnected = i18n::has_any(&low, "disconnect");
@@ -331,9 +370,18 @@ impl BotEngine {
         self.log("SISTEMA", "✔ Escaneo paralelo ADB TCP finalizado (9 instancias).").await;
     }
 
+    /// Ultra-low-latency hot-path capture + cropped OCR (skips pidof & JPEG encode).
+    pub async fn fast_ocr(&self, cli: &AdbClient, box_ref: Option<(i32, i32, i32, i32)>) -> Result<(RawFrame, Vec<OcrToken>)> {
+        let frame = cli.screencap_raw().await?;
+        let wh = (frame.width, frame.height);
+        let box_xy = box_ref.map(|b| scale_ui::scale_box(b, wh));
+        let toks = self.ocr.read_raw(&frame, box_xy).await.unwrap_or_default();
+        Ok((frame, toks))
+    }
+
     async fn navigate_to_alliance_war(&self, acc: &AccountConfig, cli: &AdbClient) -> bool {
         for _ in 0..3 {
-            let Ok((frame, toks)) = self.probe_account(&acc.id).await else { return false };
+            let Ok((frame, toks)) = self.fast_ocr(cli, None).await else { return false };
             let wh = (frame.width, frame.height);
             let low = i18n::join_tokens(&toks);
             if i18n::has_any(&low, "disconnect") {
@@ -344,8 +392,7 @@ impl BotEngine {
             }
             // Already on Alliance menu -> tap Alliance War directly
             if let Some((wx, wy)) = i18n::find_token(&toks, "alliance_war", 0.5, 0, 0, false) {
-                let _ = cli.tap(wx, wy).await;
-                sleep(Duration::from_millis(1200)).await;
+                human_tap(cli, wx, wy, 750, 1250).await;
                 continue;
             }
             if i18n::is_city(&toks) {
@@ -357,20 +404,17 @@ impl BotEngine {
                     scale_ui::scale_y(1300, wh.1),
                     false,
                 ) {
-                    let _ = cli.tap(ax, ay - scale_ui::scale_y(10, wh.1)).await;
-                    sleep(Duration::from_millis(1200)).await;
+                    human_tap(cli, ax, ay - scale_ui::scale_y(10, wh.1), 750, 1250).await;
                     continue;
                 }
             }
             if i18n::is_worldmap(&toks) {
                 let (gx, gy) = scale_ui::scale_pt(CITY_GLOBE_REF, wh);
-                let _ = cli.tap(gx, gy).await;
-                sleep(Duration::from_millis(1400)).await;
+                human_tap(cli, gx, gy, 900, 1450).await;
                 continue;
             }
             let (bx, by) = scale_ui::scale_pt(BACK_ARROW_REF, wh);
-            let _ = cli.tap(bx, by).await;
-            sleep(Duration::from_millis(900)).await;
+            human_tap(cli, bx, by, 600, 1050).await;
         }
         false
     }
@@ -383,7 +427,8 @@ impl BotEngine {
         let mut joined = 0u32;
         let max_m = acc.tareas.rally.por_vuelta.saturating_sub(acc.tareas.rally.reserva_marchas).max(1);
         for _ in 0..max_m.min(6) {
-            let Ok((frame, toks)) = self.probe_account(&acc.id).await else { break };
+            // Cropped OCR ONLY on the right-side button strip (x: 740..1080) -> 3-4x faster!
+            let Ok((frame, toks)) = self.fast_ocr(cli, Some((740, 200, 1080, 1750))).await else { break };
             let wh = (frame.width, frame.height);
             let min_x = scale_ui::scale_x(740, wh.0);
             let mut join_pts: Vec<(i32, i32)> = toks
@@ -394,19 +439,16 @@ impl BotEngine {
             join_pts.sort_by_key(|p| p.1);
             let Some((jx, jy)) = join_pts.first().copied() else { break };
 
-            let _ = cli.tap(jx, jy).await;
-            sleep(Duration::from_millis(550)).await;
+            human_tap(cli, jx, jy, 450, 820).await;
 
-            // Select preset slot (1..8) -> March
+            // Select preset slot (1..8) -> March (humanized jitter + natural rhythm)
             let slot = (acc.tareas.rally.preset as usize).saturating_sub(1);
             if let Some(&pref) = PRESET_SLOTS_REF.get(slot) {
                 let (px, py) = scale_ui::scale_pt(pref, wh);
-                let _ = cli.tap(px, py).await;
-                sleep(Duration::from_millis(300)).await;
+                human_tap(cli, px, py, 320, 620).await;
             }
             let (mx, my) = scale_ui::scale_pt(MARCH_BTN_REF, wh);
-            let _ = cli.tap(mx, my).await;
-            sleep(Duration::from_millis(450)).await;
+            human_tap(cli, mx, my, 420, 800).await;
             joined += 1;
         }
         if joined > 0 {

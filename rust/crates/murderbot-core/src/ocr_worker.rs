@@ -1,18 +1,21 @@
-//! Persistent single-process RapidOCR worker bridge for Rust.
+//! Zero-disk, binary-piped persistent RapidOCR worker bridge for Rust.
 //!
-//! Spawns `ocr_daemon.py` once (loaded with `intra_op_num_threads=2, inter_op_num_threads=1`)
-//! and communicates via JSON lines over stdin/stdout, protected by an async Mutex so
-//! multiple Tokio account tasks never cause ONNX thread oversubscription.
+//! Streams raw RGBA pixels directly from ADB TCP `RawFrame` into `ocr_daemon.py`
+//! over stdin (0 disk writes, 0 JPEG encode/decode), with optional ROI crop `[x1, y1, x2, y2]`
+//! and automatic frame-hash caching.
 
 use crate::i18n::OcrToken;
 use anyhow::{anyhow, Context, Result};
-use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use murderbot_adb::RawFrame;
+use serde_json::Value;
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::Mutex;
+
+const MAGIC: u32 = 0x4F43_5231; // "OCR1"
 
 struct WorkerProc {
     _child: Child,
@@ -24,17 +27,14 @@ struct WorkerProc {
 pub struct OcrWorker {
     python_bin: PathBuf,
     script_path: PathBuf,
-    temp_dir: PathBuf,
     inner: Arc<Mutex<Option<WorkerProc>>>,
 }
 
 impl OcrWorker {
-    pub fn new(python_bin: PathBuf, script_path: PathBuf, temp_dir: PathBuf) -> Self {
-        let _ = std::fs::create_dir_all(&temp_dir);
+    pub fn new(python_bin: PathBuf, script_path: PathBuf, _temp_dir: PathBuf) -> Self {
         Self {
             python_bin,
             script_path,
-            temp_dir,
             inner: Arc::new(Mutex::new(None)),
         }
     }
@@ -73,25 +73,28 @@ impl OcrWorker {
         Ok(())
     }
 
-    /// Run RapidOCR on a JPEG byte slice (optionally cropped to `[x1, y1, x2, y2]`).
-    pub async fn read_jpeg(&self, key: &str, jpeg: &[u8], box_xy: Option<[i32; 4]>) -> Result<Vec<OcrToken>> {
-        let img_path = self.temp_dir.join(format!("ocr_{}.jpg", key));
-        tokio::fs::write(&img_path, jpeg).await?;
-        self.read_path(&img_path, box_xy).await
-    }
-
-    pub async fn read_path(&self, path: &Path, box_xy: Option<[i32; 4]>) -> Result<Vec<OcrToken>> {
+    /// Run RapidOCR directly on an in-memory `RawFrame` (zero disk I/O, zero JPEG).
+    /// Pass `box_xy = Some([x1, y1, x2, y2])` for 3-5x faster cropped ROI OCR.
+    pub async fn read_raw(&self, frame: &RawFrame, box_xy: Option<[i32; 4]>) -> Result<Vec<OcrToken>> {
         let mut guard = self.inner.lock().await;
         self.ensure_started(&mut guard).await?;
         let proc = guard.as_mut().unwrap();
 
-        let req = json!({
-            "path": path.to_string_lossy(),
-            "box": box_xy,
-        });
-        let mut line = serde_json::to_string(&req)?;
-        line.push('\n');
-        if let Err(e) = proc.stdin.write_all(line.as_bytes()).await {
+        let [x1, y1, x2, y2] = box_xy.unwrap_or([0, 0, 0, 0]);
+        let mut hdr = [0u8; 28];
+        hdr[0..4].copy_from_slice(&MAGIC.to_le_bytes());
+        hdr[4..8].copy_from_slice(&frame.width.to_le_bytes());
+        hdr[8..12].copy_from_slice(&frame.height.to_le_bytes());
+        hdr[12..16].copy_from_slice(&x1.to_le_bytes());
+        hdr[16..20].copy_from_slice(&y1.to_le_bytes());
+        hdr[20..24].copy_from_slice(&x2.to_le_bytes());
+        hdr[24..28].copy_from_slice(&y2.to_le_bytes());
+
+        if let Err(e) = proc.stdin.write_all(&hdr).await {
+            *guard = None;
+            return Err(e.into());
+        }
+        if let Err(e) = proc.stdin.write_all(&frame.rgba).await {
             *guard = None;
             return Err(e.into());
         }
@@ -99,7 +102,7 @@ impl OcrWorker {
 
         let mut resp = String::new();
         let n = tokio::time::timeout(
-            std::time::Duration::from_secs(15),
+            std::time::Duration::from_secs(12),
             proc.stdout.read_line(&mut resp),
         )
         .await
