@@ -3,215 +3,473 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MurderBot Rust · Pandora Edition</title>
+<title>Arista Bot · Control Center</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  /* Ant Design 5 Dark Design Tokens */
   :root {
-    --bg:#07060c; --panel:#13101d; --panel2:#0d0b15; --borde:#2a2140;
-    --acento:#9d4dff; --acento2:#c77dff; --oro:#f2c14e; --oro2:#ffdf8a;
-    --txt:#f1ecfa; --gris:#9188a8; --ok:#3ee08f; --mal:#ff5c6c; --cyan:#38bdf8;
+    --ant-bg-layout: #0f0f12;
+    --ant-bg-sider: #141418;
+    --ant-bg-container: #1b1b21;
+    --ant-bg-elevated: #23232b;
+    --ant-border: #2e2e38;
+    --ant-border-sec: #25252e;
+    --ant-text: rgba(255,255,255,0.88);
+    --ant-text-sec: rgba(255,255,255,0.62);
+    --ant-text-ter: rgba(255,255,255,0.42);
+    --ant-primary: #1677ff;
+    --ant-primary-hover: #4096ff;
+    --ant-primary-bg: rgba(22,119,255,0.14);
+    --ant-success: #52c41a;
+    --ant-success-bg: rgba(82,196,26,0.14);
+    --ant-warning: #faad14;
+    --ant-warning-bg: rgba(250,173,20,0.14);
+    --ant-error: #ff4d4f;
+    --ant-error-bg: rgba(255,77,79,0.14);
+    --ant-purple: #9254de;
+    --ant-purple-bg: rgba(146,84,222,0.15);
+    --ant-radius: 8px;
+    --ant-radius-lg: 10px;
   }
-  * { box-sizing:border-box; }
+  * { box-sizing: border-box; }
   body {
-    margin:0; color:var(--txt); font-family:"Rajdhani","Segoe UI",system-ui,sans-serif; font-size:15px; font-weight:500;
-    background: radial-gradient(1200px 600px at 10% -10%, rgba(157,77,255,.18), transparent 60%),
-                radial-gradient(900px 500px at 110% 10%, rgba(242,193,78,.10), transparent 60%), var(--bg);
-    min-height:100vh;
+    margin: 0; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px; color: var(--ant-text); background: var(--ant-bg-layout);
+    display: flex; min-height: 100vh; -webkit-font-smoothing: antialiased;
   }
-  header {
-    padding:8px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; position:sticky; top:0; z-index:10;
-    background:linear-gradient(180deg, rgba(10,8,18,.97), rgba(10,8,18,.88)); backdrop-filter:blur(8px);
-    border-bottom:1px solid rgba(242,193,78,.28); box-shadow:0 6px 30px rgba(0,0,0,.5);
+
+  /* Ant Layout Sider */
+  .ant-sider {
+    width: 236px; background: var(--ant-bg-sider); border-right: 1px solid var(--ant-border-sec);
+    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; flex-shrink: 0;
   }
-  .logo {
-    width:36px; height:36px; border-radius:10px; display:grid; place-items:center; font-family:Cinzel,serif; font-weight:900;
-    font-size:18px; color:#1a1030; background:linear-gradient(135deg,var(--oro2),var(--oro) 45%,var(--acento) 100%);
-    box-shadow:0 0 22px rgba(242,193,78,.45);
+  .ant-brand {
+    height: 56px; padding: 0 18px; display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--ant-border-sec);
   }
-  h1 {
-    font-family:Cinzel,serif; font-size:18px; margin:0; letter-spacing:2.5px; font-weight:900;
-    background:linear-gradient(90deg,#fff,var(--oro2)); -webkit-background-clip:text; background-clip:text; color:transparent;
+  .ant-logo {
+    width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #1677ff, #69b1ff); color: #fff; font-weight: 700; font-size: 15px;
+    box-shadow: 0 2px 10px rgba(22,119,255,0.35);
   }
-  h1 span { background:linear-gradient(90deg,var(--oro),var(--acento2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  nav { display:flex; gap:6px; margin-left:10px; }
-  nav button { background:transparent; color:var(--gris); font-size:15px; padding:7px 14px; border-bottom:3px solid transparent; border-radius:8px 8px 0 0; }
-  nav button.act { color:var(--oro2); border-bottom-color:var(--oro); background:rgba(242,193,78,.06); }
-  .der { margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  main { padding:16px 20px 40px; max-width:1480px; margin:0 auto; }
-  .cols { display:grid; grid-template-columns:1fr 330px; gap:18px; align-items:start; }
-  @media (max-width:1050px){ .cols { grid-template-columns:1fr; } }
-  h2 { font-family:Cinzel,serif; font-size:13px; letter-spacing:2px; color:var(--oro); margin:0 0 10px; text-transform:uppercase; }
-  h3 { font-family:Cinzel,serif; font-size:12px; letter-spacing:1.5px; color:var(--oro2); margin:0 0 8px; text-transform:uppercase; }
-  .tarjeta {
-    background:linear-gradient(180deg, rgba(255,255,255,.03), transparent), var(--panel);
-    border:1px solid var(--borde); border-radius:14px; padding:14px; margin-bottom:14px; box-shadow:0 8px 24px rgba(0,0,0,.35);
+  .ant-brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
+  .ant-brand-sub { font-size: 11px; color: var(--ant-text-ter); }
+
+  .ant-menu { padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; }
+  .ant-menu-grp { font-size: 11px; color: var(--ant-text-ter); padding: 10px 12px 4px; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  .ant-menu-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 12px; border-radius: var(--ant-radius); border: 0; background: transparent;
+    color: var(--ant-text-sec); cursor: pointer; font-size: 13px; font-weight: 500; text-align: left;
+    transition: background .15s, color .15s; width: 100%; font-family: inherit;
   }
-  .cuenta.on { border-color:rgba(62,224,143,.5); box-shadow:0 0 0 1px rgba(62,224,143,.25), 0 10px 40px rgba(62,224,143,.10); }
-  .fila { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .fila + .fila { margin-top:8px; }
-  .nombre { font-family:Cinzel,serif; font-weight:900; font-size:17px; letter-spacing:.4px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .chip { font-size:12px; padding:3px 9px; border-radius:30px; background:#221b33; color:var(--gris); font-weight:700; white-space:nowrap; }
-  .chip.on { background:rgba(62,224,143,.14); color:var(--ok); }
-  .chip.on::before { content:"● "; animation:latido 1.4s infinite; }
-  .chip.warn { background:rgba(255,92,108,.14); color:var(--mal); }
-  .chip.rust { background:rgba(242,193,78,.14); color:var(--oro2); border:1px solid rgba(242,193,78,.35); }
-  .chip.dry { background:rgba(245,158,11,.16); color:#fbbf24; cursor:pointer; }
-  .chip.live { background:rgba(62,224,143,.16); color:var(--ok); cursor:pointer; }
-  @keyframes latido { 50% { opacity:.25; } }
-  button {
-    border:0; border-radius:10px; padding:8px 13px; font-weight:700; cursor:pointer; font-size:14px; letter-spacing:.4px;
-    background:#241c38; color:var(--txt); font-family:inherit; transition:transform .08s, filter .15s;
+  .ant-menu-item:hover { background: rgba(255,255,255,0.05); color: var(--ant-text); }
+  .ant-menu-item.active { background: var(--ant-primary-bg); color: var(--ant-primary-hover); font-weight: 600; }
+  .ant-badge-cnt {
+    font-size: 11px; padding: 1px 7px; border-radius: 999px;
+    background: rgba(255,255,255,0.07); color: var(--ant-text-sec); font-weight: 600;
   }
-  button:hover { filter:brightness(1.18); } button:active { transform:scale(.97); }
-  .play { background:linear-gradient(135deg,var(--acento2),var(--acento)); color:#fff; box-shadow:0 4px 18px rgba(157,77,255,.4); }
-  .stop { background:linear-gradient(135deg,#ff7b88,var(--mal)); color:#fff; box-shadow:0 4px 18px rgba(255,92,108,.35); }
-  .grande { width:100%; font-family:Cinzel,serif; font-size:15px; letter-spacing:2px; padding:9px; border-radius:10px; margin-top:10px; }
-  .chico { padding:5px 10px; font-size:13px; }
-  .sec { background:transparent; border:1px solid var(--borde); color:var(--gris); }
-  input, select { background:#0b0913; border:1px solid var(--borde); color:var(--txt); border-radius:9px; padding:6px 9px; font-size:14px; font-family:inherit; }
-  input:focus, select:focus { outline:none; border-color:var(--oro); }
+  .ant-menu-item.active .ant-badge-cnt { background: var(--ant-primary); color: #fff; }
 
-  #lista { display:grid; grid-template-columns:repeat(auto-fill, minmax(310px, 1fr)); gap:12px; margin-bottom:14px; }
-  #lista .tarjeta { margin:0; }
-  #lista .cuenta.editando { grid-column:1 / -1; }
-
-  .shot-mini { margin-top:8px; background:#05040a; border:1px solid var(--borde); border-radius:10px; height:170px; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
-  .shot-mini img { max-height:100%; max-width:100%; object-fit:contain; }
-  .shot-lbl { position:absolute; top:6px; left:6px; background:rgba(7,6,12,.82); border:1px solid var(--borde); border-radius:6px; padding:2px 7px; font-size:11px; color:var(--oro2); }
-  .shot-sh { position:absolute; top:6px; right:6px; background:rgba(7,6,12,.82); border:1px solid var(--borde); border-radius:6px; padding:2px 7px; font-size:11px; color:var(--cyan); font-weight:700; }
-
-  .modos { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:9px; }
-  .modo {
-    padding:7px 4px; font-size:12px; font-family:Cinzel,serif; letter-spacing:.5px; border:2px solid var(--borde);
-    background:var(--panel2); color:var(--gris); border-radius:10px; display:flex; flex-direction:column; align-items:center; gap:2px;
+  .ant-sider-foot {
+    padding: 12px; border-top: 1px solid var(--ant-border-sec); display: grid; gap: 8px; font-size: 12px;
   }
-  .modo.act { border-color:var(--oro); color:#1a1030; background:linear-gradient(135deg,var(--oro2),var(--oro)); box-shadow:0 0 18px rgba(242,193,78,.3); }
-  .modo small { font-size:9px; font-family:Rajdhani,sans-serif; font-weight:700; }
 
-  .contador { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px; }
-  .cuadro { background:var(--panel2); border:1px solid var(--borde); border-radius:10px; padding:5px 4px; text-align:center; }
-  .cuadro span { display:block; font-size:10px; color:var(--gris); text-transform:uppercase; }
-  .cuadro b { font-family:Cinzel,serif; font-size:17px; color:var(--oro2); }
+  /* Ant Layout Main & Header */
+  .ant-layout { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .ant-header {
+    height: 56px; padding: 0 24px; background: var(--ant-bg-sider);
+    border-bottom: 1px solid var(--ant-border-sec); display: flex; align-items: center;
+    justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 10;
+  }
+  .ant-header-left { display: flex; align-items: center; gap: 12px; }
+  .ant-page-title { font-size: 15px; font-weight: 600; margin: 0; }
+  .ant-header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-  .tareas-on { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
-  .tareas-on span { font-size:11px; padding:2px 8px; border-radius:20px; background:#1d1730; color:var(--gris); cursor:pointer; user-select:none; }
-  .tareas-on span:hover { outline:1px solid var(--oro); }
-  .tareas-on span.on { background:rgba(62,224,143,.14); color:var(--ok); }
+  /* Ant Buttons */
+  .ant-btn {
+    height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--ant-border);
+    background: var(--ant-bg-container); color: var(--ant-text); font-family: inherit;
+    font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center;
+    justify-content: center; gap: 6px; transition: all .15s; white-space: nowrap;
+  }
+  .ant-btn:hover { border-color: var(--ant-primary-hover); color: var(--ant-primary-hover); }
+  .ant-btn-primary { background: var(--ant-primary); border-color: var(--ant-primary); color: #fff; }
+  .ant-btn-primary:hover { background: var(--ant-primary-hover); border-color: var(--ant-primary-hover); color: #fff; }
+  .ant-btn-danger { background: var(--ant-error); border-color: var(--ant-error); color: #fff; }
+  .ant-btn-danger:hover { filter: brightness(1.1); color: #fff; border-color: var(--ant-error); }
+  .ant-btn-success { background: #389e0d; border-color: #389e0d; color: #fff; }
+  .ant-btn-success:hover { background: var(--ant-success); border-color: var(--ant-success); color: #fff; }
+  .ant-btn-sm { height: 26px; padding: 0 9px; font-size: 12px; }
+  .ant-btn-block { width: 100%; }
 
-  .pie { display:flex; gap:6px; margin-top:9px; align-items:center; flex-wrap:wrap; }
-  .dato { color:var(--gris); font-size:12px; }
-  .pie .dato { margin-left:auto; }
+  /* Ant Tags */
+  .ant-tag {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; line-height: 18px;
+    padding: 1px 8px; border-radius: 4px; border: 1px solid var(--ant-border);
+    background: rgba(255,255,255,0.04); color: var(--ant-text-sec); font-weight: 500; white-space: nowrap;
+  }
+  .ant-tag-blue { background: var(--ant-primary-bg); border-color: rgba(22,119,255,0.35); color: #69b1ff; }
+  .ant-tag-green { background: var(--ant-success-bg); border-color: rgba(82,196,26,0.35); color: #95de64; }
+  .ant-tag-gold { background: var(--ant-warning-bg); border-color: rgba(250,173,20,0.35); color: #ffd666; }
+  .ant-tag-red { background: var(--ant-error-bg); border-color: rgba(255,77,79,0.35); color: #ff7875; }
+  .ant-tag-purple { background: var(--ant-purple-bg); border-color: rgba(146,84,222,0.35); color: #b37feb; }
+  .ant-tag-click { cursor: pointer; user-select: none; }
+  .ant-tag-click:hover { filter: brightness(1.2); }
 
-  .ajustes { margin-top:12px; padding-top:12px; border-top:1px solid var(--borde); }
-  .pestanas { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
-  .pestanas button.act { background:linear-gradient(135deg,var(--acento2),var(--acento)); color:#fff; }
-  .seccion { margin-bottom:12px; }
-  .ayuda { font-size:13px; color:var(--gris); margin:0 0 8px; line-height:1.4; }
-  .opc { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; margin:0 6px 6px 0; border-radius:30px; border:1px solid var(--borde); cursor:pointer; font-size:13px; background:var(--panel2); }
-  .opc.sel { border-color:var(--oro); background:rgba(242,193,78,.14); color:var(--oro2); }
-  .calc { margin:8px 0; padding:10px 12px; border-radius:10px; background:rgba(62,224,143,.10); border:1px solid rgba(62,224,143,.35); font-size:14px; line-height:1.6; }
-  .aviso { background:rgba(242,193,78,.08); border:1px solid rgba(242,193,78,.35); color:var(--oro2); border-radius:10px; padding:8px 12px; font-size:13px; margin-bottom:10px; }
+  .ant-content { padding: 20px 24px 40px; }
 
-  .config { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  @media (max-width:900px){ .config { grid-template-columns:1fr; } }
-  .interruptor { display:inline-flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; font-size:15px; }
-  .interruptor i { width:46px; height:24px; border-radius:20px; background:#2a2140; position:relative; transition:.2s; display:inline-block; }
-  .interruptor i::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:var(--gris); transition:.2s; }
-  .interruptor.on i { background:var(--ok); } .interruptor.on i::after { left:25px; background:#fff; }
+  /* Ant Statistic Row */
+  .ant-stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .ant-stat-card {
+    background: var(--ant-bg-container); border: 1px solid var(--ant-border-sec);
+    border-radius: var(--ant-radius-lg); padding: 14px 16px;
+  }
+  .ant-stat-title { font-size: 12px; color: var(--ant-text-sec); margin-bottom: 6px; }
+  .ant-stat-val { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
 
-  .lateral { position:sticky; top:66px; }
-  .log { font-family:Consolas,monospace; font-size:12px; max-height:calc(100vh - 140px); overflow:auto; }
-  .log div { padding:5px 0; border-bottom:1px solid #1d1730; line-height:1.35; }
-  .log .h { color:var(--gris); } .log .c { color:var(--oro); font-weight:700; }
-  .log .bien { color:var(--ok); } .log .malo { color:#ff9aa4; } .log .sis { color:var(--acento2); }
+  /* Ant Card & Grid */
+  .ant-card {
+    background: var(--ant-bg-container); border: 1px solid var(--ant-border-sec);
+    border-radius: var(--ant-radius-lg); overflow: hidden; margin-bottom: 16px;
+  }
+  .ant-card-head {
+    padding: 12px 16px; border-bottom: 1px solid var(--ant-border-sec);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14px;
+  }
+  .ant-card-body { padding: 14px 16px; }
 
-  .lienzo { position:relative; margin-top:12px; user-select:none; display:inline-block; max-width:360px; }
-  .lienzo img { width:100%; border-radius:10px; display:block; }
-  .sel-rect { position:absolute; border:2px solid var(--oro); background:rgba(242,193,78,.18); display:none; pointer-events:none; }
-  #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--panel); border:1px solid var(--oro); padding:12px 22px; border-radius:12px; font-size:15px; font-weight:700; display:none; z-index:30; }
+  .overview-cols { display: grid; grid-template-columns: 1fr 310px; gap: 16px; align-items: start; }
+  @media (max-width: 1120px) { .overview-cols { grid-template-columns: 1fr; } }
+
+  .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 14px; }
+  .acc-card {
+    background: var(--ant-bg-container); border: 1px solid var(--ant-border-sec);
+    border-radius: var(--ant-radius-lg); overflow: hidden; display: flex; flex-direction: column;
+    transition: border-color .15s;
+  }
+  .acc-card.running { border-color: rgba(82,196,26,0.55); }
+  .acc-card.editing { grid-column: 1 / -1; }
+  .acc-head {
+    padding: 10px 12px; border-bottom: 1px solid var(--ant-border-sec);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .acc-name { font-weight: 600; font-size: 14px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #595959; flex-shrink: 0; }
+  .dot.on { background: var(--ant-success); box-shadow: 0 0 8px var(--ant-success); }
+  .dot.err { background: var(--ant-error); }
+
+  .shot-box {
+    background: #0a0a0d; height: 168px; position: relative; display: flex; align-items: center; justify-content: center;
+  }
+  .shot-box img { max-height: 100%; max-width: 100%; object-fit: contain; }
+  .shot-tl { position: absolute; top: 8px; left: 8px; }
+  .shot-tr { position: absolute; top: 8px; right: 8px; }
+
+  .acc-body { padding: 10px 12px; display: grid; gap: 9px; }
+
+  /* Ant Segmented Mode Control */
+  .ant-segmented {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+    background: var(--ant-bg-layout); padding: 3px; border-radius: 7px; border: 1px solid var(--ant-border-sec);
+  }
+  .ant-seg-btn {
+    border: 0; border-radius: 5px; padding: 6px 4px; font-size: 12px; font-weight: 500;
+    background: transparent; color: var(--ant-text-sec); cursor: pointer; font-family: inherit; transition: all .15s;
+  }
+  .ant-seg-btn.active { background: var(--ant-primary); color: #fff; font-weight: 600; }
+
+  .mini-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .mini-kpi { background: var(--ant-bg-layout); border: 1px solid var(--ant-border-sec); border-radius: 6px; padding: 5px 4px; text-align: center; }
+  .mini-kpi span { display: block; font-size: 10px; color: var(--ant-text-ter); }
+  .mini-kpi b { font-size: 14px; color: var(--ant-text); }
+
+  .pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .acc-foot {
+    padding: 8px 12px; border-top: 1px solid var(--ant-border-sec); background: var(--ant-bg-sider);
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  /* Ant Table */
+  .ant-table-wrap { overflow-x: auto; }
+  table.ant-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.ant-table th {
+    background: var(--ant-bg-elevated); color: var(--ant-text-sec); font-weight: 600; font-size: 12px;
+    text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--ant-border); white-space: nowrap;
+  }
+  table.ant-table td { padding: 10px 12px; border-bottom: 1px solid var(--ant-border-sec); vertical-align: middle; }
+  table.ant-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* Ant Inputs & Selects */
+  input[type=number], input[type=text], select {
+    height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--ant-border);
+    background: var(--ant-bg-layout); color: var(--ant-text); font-family: inherit; font-size: 12px;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--ant-primary); box-shadow: 0 0 0 2px rgba(22,119,255,0.2); }
+  input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--ant-primary); cursor: pointer; }
+
+  /* Ant Progress Bar */
+  .ant-prog { height: 6px; background: var(--ant-bg-layout); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .ant-prog-bar { height: 100%; border-radius: 99px; background: var(--ant-success); }
+  .ant-prog-bar.warn { background: var(--ant-warning); }
+  .ant-prog-bar.err { background: var(--ant-error); }
+
+  /* Activity Console */
+  .log-sticky { position: sticky; top: 72px; }
+  .log-list { font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; max-height: calc(100vh - 200px); overflow-y: auto; }
+  .log-row { padding: 6px 0; border-bottom: 1px solid var(--ant-border-sec); display: flex; gap: 8px; line-height: 1.4; }
+  .log-ts { color: var(--ant-text-ter); flex-shrink: 0; }
+  .log-acc { color: #69b1ff; font-weight: 600; flex-shrink: 0; }
+  .log-ok { color: #95de64; }
+  .log-warn { color: #ff7875; }
+  .log-sis { color: #b37feb; }
+
+  /* Inline Editor */
+  .inline-ed { padding: 14px; border-top: 1px solid var(--ant-border); background: var(--ant-bg-sider); }
+  .ed-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .flex-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ant-alert { padding: 8px 12px; border-radius: 6px; font-size: 12px; margin-bottom: 10px; }
+  .ant-alert-warn { background: var(--ant-warning-bg); border: 1px solid rgba(250,173,20,0.35); color: #ffd666; }
+  .ant-alert-info { background: var(--ant-primary-bg); border: 1px solid rgba(22,119,255,0.35); color: #91caff; }
+
+  .page { display: none; }
+  .page.active { display: block; }
+  .lienzo { position: relative; display: inline-block; max-width: 360px; margin-top: 12px; user-select: none; }
+  .lienzo img { width: 100%; border-radius: 8px; display: block; border: 1px solid var(--ant-border); }
+  .sel-rect { position: absolute; border: 2px solid var(--ant-primary); background: rgba(22,119,255,0.18); display: none; pointer-events: none; }
+
+  #toast {
+    position: fixed; bottom: 20px; right: 20px; background: var(--ant-bg-elevated); color: var(--ant-text);
+    border: 1px solid var(--ant-primary); border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: none; z-index: 50;
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="logo">M</div>
-  <h1>MURDERBOT <span>· RUST EDITION</span></h1>
-  <nav>
-    <button id="tab-cuentas" class="act" onclick="vista('cuentas')">⚔ Cuentas</button>
-    <button id="tab-plantillas" onclick="vista('plantillas')">🛠 Plantillas</button>
-  </nav>
-  <div class="der">
-    <span class="chip rust" id="chipEngine">🦀 Rust · Tokio · ADB TCP</span>
-    <span class="chip dry" id="chipMode" onclick="toggleDryRun()" title="Tocá para alternar DRY-RUN / LIVE">DRY-RUN</span>
-    <button class="play" onclick="todas('iniciar')">▶ Iniciar todas</button>
-    <button class="stop" onclick="todas('detener')">■ Detener todas</button>
-  </div>
-</header>
 
-<main>
-  <div id="v-cuentas" class="cols">
-    <section>
-      <h2>⚔ Mis cuentas (<span id="cntCuentas">0</span>) · <span id="chipSvsHdr"></span></h2>
-      <div id="lista"></div>
-
-      <div class="config">
-        <div class="tarjeta">
-          <h3>🔍 Agregar / Detectar cuentas</h3>
-          <div class="fila">
-            <button class="play" onclick="detectar()">🔍 Detectar instancias de BlueStacks</button>
-          </div>
-          <details style="margin-top:10px"><summary class="dato" style="cursor:pointer">Agregar a mano</summary>
-            <div class="fila" style="margin-top:8px">
-              <input id="nNombre" placeholder="Nombre" style="flex:1;min-width:110px">
-              <input id="nPuerto" type="number" placeholder="Puerto (5605)" style="width:120px">
-              <button onclick="agregar()">+ Agregar</button>
-            </div>
-          </details>
-        </div>
-
-        <div class="tarjeta">
-          <h3>⚙ General</h3>
-          <div class="fila">
-            <span>Una vuelta cada</span>
-            <input id="intervalo" type="number" min="5" max="300" style="width:72px"> <span>segundos</span>
-          </div>
-          <div class="fila" style="gap:16px">
-            <span class="interruptor" id="svsBtn" onclick="toggleSvs()"><i></i>🛡 Modo SvS</span>
-            <select id="idiomaSel" onchange="guardarGeneral()">
-              <option value="auto">🌐 Auto (ES/EN)</option>
-              <option value="es">🇪🇸 Español</option>
-              <option value="en">🇬🇧 English</option>
-            </select>
-            <button class="play chico" onclick="guardarGeneral()">Guardar</button>
-          </div>
-          <p class="ayuda" style="margin-top:6px">Durante <b>Modo SvS</b> el bot bloquea automáticamente la recolección para evitar ataques afuera. Los rallies, jefes y escudos siguen activos.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="lateral">
-      <h2>📜 Actividad en tiempo real</h2>
-      <div class="tarjeta log" id="log"></div>
-    </section>
-  </div>
-
-  <!-- PLANTILLAS VISUAL CROPPER -->
-  <div id="v-plantillas" style="display:none">
-    <div class="tarjeta">
-      <h3>🛠 Recortador visual de plantillas (540×960)</h3>
-      <p class="ayuda">Elegí una cuenta, arrastrá sobre su captura en vivo para recortar un botón y guardalo en <code>templates_custom/</code>.</p>
-      <div class="fila">
-        <select id="pCuenta" onchange="cargarCapturaTpl()"></select>
-        <input id="pNombre" placeholder="Nombre plantilla (ej: btn_rally_5m)">
-        <button class="play" id="pGuardar" onclick="guardarRecorte()" disabled>📌 Guardar recorte</button>
-      </div>
-      <div class="lienzo" id="lienzo">
-        <img id="pImg" alt="captura" draggable="false">
-        <div class="sel-rect" id="selRect"></div>
-      </div>
+<aside class="ant-sider">
+  <div class="ant-brand">
+    <div class="ant-logo">A</div>
+    <div>
+      <div class="ant-brand-title">Arista Bot</div>
+      <div class="ant-brand-sub">Rust · Tokio · ADB TCP</div>
     </div>
   </div>
-</main>
+  <nav class="ant-menu">
+    <div class="ant-menu-grp">Control</div>
+    <button class="ant-menu-item active" onclick="goPage('overview', this)"><span>Overview · Cuentas</span><span class="ant-badge-cnt" id="nbAccs">0</span></button>
+    <button class="ant-menu-item" onclick="goPage('empire', this)"><span>Imperio · Recursos y Escudos</span><span class="ant-badge-cnt" id="nbShields">0</span></button>
+    <div class="ant-menu-grp">Operaciones</div>
+    <button class="ant-menu-item" onclick="goPage('rallies', this)"><span>Gestión de Rallies</span><span class="ant-badge-cnt" id="nbRallies">0</span></button>
+    <button class="ant-menu-item" onclick="goPage('bosses', this)"><span>Caza de Jefes & Setter</span><span class="ant-badge-cnt" id="nbBosses">0</span></button>
+    <button class="ant-menu-item" onclick="goPage('defense', this)"><span>Escudos, Granja y T1</span><span class="ant-badge-cnt">24/7</span></button>
+    <div class="ant-menu-grp">Sistema</div>
+    <button class="ant-menu-item" onclick="goPage('templates', this)"><span>Plantillas (540×960)</span></button>
+    <button class="ant-menu-item" onclick="goPage('logs', this)"><span>Logs en Tiempo Real</span><span class="ant-badge-cnt" id="nbLogs">0</span></button>
+  </nav>
+  <div class="ant-sider-foot">
+    <div class="flex-row" style="justify-content:space-between">
+      <span style="color:var(--ant-text-sec)">Modo Motor</span>
+      <span id="sideModeTag" class="ant-tag ant-tag-gold ant-tag-click" onclick="toggleDryRun()">DRY-RUN</span>
+    </div>
+    <div class="flex-row" style="justify-content:space-between">
+      <span style="color:var(--ant-text-sec)">Protección SvS</span>
+      <span id="sideSvsTag" class="ant-tag ant-tag-blue ant-tag-click" onclick="toggleSvs()">SvS ON</span>
+    </div>
+    <div style="font-size:11px;color:var(--ant-success)">✓ GEM-SAFE · Humanizado</div>
+  </div>
+</aside>
+
+<div class="ant-layout">
+  <header class="ant-header">
+    <div class="ant-header-left">
+      <h1 class="ant-page-title" id="pageTitle">Overview · Cuentas</h1>
+      <span class="ant-tag ant-tag-blue" id="hdrUptime">⏱ 0m 00s</span>
+    </div>
+    <div class="ant-header-right">
+      <button class="ant-btn ant-btn-sm" onclick="detectar()">↻ Actualizar capturas</button>
+      <button class="ant-btn ant-btn-success ant-btn-sm" onclick="todas('iniciar')">▶ Iniciar todas</button>
+      <button class="ant-btn ant-btn-danger ant-btn-sm" onclick="todas('detener')">■ Detener todas</button>
+    </div>
+  </header>
+
+  <main class="ant-content">
+    <!-- Top KPI Statistics -->
+    <section class="ant-stat-row">
+      <div class="ant-stat-card"><div class="ant-stat-title">Instancias Online</div><div class="ant-stat-val" id="kOnline">—</div></div>
+      <div class="ant-stat-card"><div class="ant-stat-title">Cuentas Activas</div><div class="ant-stat-val" id="kRunning" style="color:var(--ant-success)">0</div></div>
+      <div class="ant-stat-card"><div class="ant-stat-title">Rallies Hoy</div><div class="ant-stat-val" id="kRallies" style="color:var(--ant-primary-hover)">0</div></div>
+      <div class="ant-stat-card"><div class="ant-stat-title">Jefes Cazados</div><div class="ant-stat-val" id="kBosses" style="color:var(--ant-purple)">0</div></div>
+      <div class="ant-stat-card"><div class="ant-stat-title">Burbujas &lt; 6h</div><div class="ant-stat-val" id="kLowShield" style="color:var(--ant-warning)">0</div></div>
+    </section>
+
+    <!-- PAGE 1: OVERVIEW -->
+    <section id="page-overview" class="page active">
+      <div class="overview-cols">
+        <div>
+          <div class="acc-grid" id="cardsGrid"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px">
+            <div class="ant-card">
+              <div class="ant-card-head"><span>Instancias BlueStacks</span></div>
+              <div class="ant-card-body">
+                <div class="flex-row" style="margin-bottom:10px">
+                  <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="detectar()">🔍 Detectar instancias</button>
+                </div>
+                <div class="flex-row">
+                  <input type="text" id="nNombre" placeholder="Nombre cuenta" style="flex:1;min-width:110px">
+                  <input type="number" id="nPuerto" placeholder="Puerto (5605)" style="width:110px">
+                  <button class="ant-btn ant-btn-sm" onclick="agregar()">+ Agregar</button>
+                </div>
+              </div>
+            </div>
+            <div class="ant-card">
+              <div class="ant-card-head"><span>Configuración General</span></div>
+              <div class="ant-card-body">
+                <div class="flex-row" style="margin-bottom:8px">
+                  <span>Ciclo cada</span>
+                  <input type="number" id="intervalo" min="5" max="300" style="width:68px">
+                  <span>seg</span>
+                  <select id="idiomaSel" onchange="guardarGeneral()">
+                    <option value="auto">🌐 Auto (ES/EN)</option>
+                    <option value="es">🇪🇸 Español</option>
+                    <option value="en">🇬🇧 English</option>
+                  </select>
+                  <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="guardarGeneral()">Guardar</button>
+                </div>
+                <div style="font-size:12px;color:var(--ant-text-sec)">En <b>Modo SvS</b> se bloquea la recolección automáticamente para proteger tus tropas fuera de ciudad.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ant-card log-sticky">
+          <div class="ant-card-head"><span>Actividad en vivo</span><span class="ant-tag ant-tag-green">Live</span></div>
+          <div class="ant-card-body">
+            <div class="log-list" id="miniLogs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: EMPIRE (RESOURCES, SHIELDS, TROOPS & COORDINATION) -->
+    <section id="page-empire" class="page">
+      <div class="ant-card">
+        <div class="ant-card-head">
+          <span>Vista Global del Imperio — Coordinación de Cuentas, Burbujas y Estado</span>
+          <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="detectar()">↻ Escanear las 9 cuentas</button>
+        </div>
+        <div class="ant-table-wrap">
+          <table class="ant-table">
+            <thead>
+              <tr>
+                <th>Cuenta</th><th>Rol</th><th>Estado</th><th>Pantalla Actual</th>
+                <th>Burbuja (Truce)</th><th>Modo Activo</th><th>Rallies / Jefes / Recolec.</th>
+                <th>Entrenar T1</th><th>Lectura OCR reciente</th><th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="empireTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: RALLIES -->
+    <section id="page-rallies" class="page">
+      <div class="ant-card">
+        <div class="ant-card-head">
+          <span>Gestión de Rallies · Auto-Join Multicuenta</span>
+          <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="aplicarGranjas()">Aplicar plantilla a todas las Granjas</button>
+        </div>
+        <div class="ant-card-body" style="border-bottom:1px solid var(--ant-border-sec);background:var(--ant-bg-sider)">
+          <div class="flex-row">
+            <strong>Plantilla rápida granjas:</strong>
+            <label>Preset <input type="number" id="tplPreset" value="1" min="1" max="8" style="width:56px"></label>
+            <label>Por vuelta <input type="number" id="tplMax" value="10" min="1" max="15" style="width:60px"></label>
+            <label>Reserva <input type="number" id="tplRes" value="0" min="0" max="4" style="width:56px"></label>
+            <label>Tropa T1 <select id="tplT1"><option>Caballo 1</option><option>Arquero 1</option><option>Terrestre 1</option></select></label>
+            <label><input type="checkbox" id="tplSolo" checked> Solo Jefes</label>
+          </div>
+        </div>
+        <div class="ant-table-wrap">
+          <table class="ant-table">
+            <thead>
+              <tr><th>Cuenta</th><th>Rol</th><th>Auto-Join</th><th>Preset</th><th>Por vuelta</th><th>Reserva</th><th>Tropa T1</th><th>Solo Jefes</th><th>Hoy / Total</th></tr>
+            </thead>
+            <tbody id="rallyTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: BOSSES -->
+    <section id="page-bosses" class="page">
+      <div class="ant-card">
+        <div class="ant-card-head"><span>Caza de Jefes & Auto-Setter (cualquier instancia cerca de la Alianza)</span></div>
+        <div class="ant-table-wrap">
+          <table class="ant-table">
+            <thead>
+              <tr><th>Cuenta</th><th>Rol</th><th>Activo</th><th>Modo</th><th>Timer Rally</th><th>Preset</th><th>Radio Alianza</th><th>Hive X / Y</th><th>Reserva Estamina</th><th>Cazados</th></tr>
+            </thead>
+            <tbody id="bossTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 5: DEFENSE, GATHER & T1 -->
+    <section id="page-defense" class="page">
+      <div class="ant-card">
+        <div class="ant-card-head"><span>Escudos (Auto-Shield), Recolección, Estamina, Diarias y Entrenamiento T1</span></div>
+        <div class="ant-table-wrap">
+          <table class="ant-table">
+            <thead>
+              <tr><th>Cuenta</th><th>Burbuja</th><th>Auto-Shield</th><th>Tipo</th><th>Renovar (&lt;h)</th><th>Recolectar</th><th>Estamina (%)</th><th>Ayuda</th><th>Diarias</th><th>Entrenar T1</th></tr>
+            </thead>
+            <tbody id="defenseTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 6: TEMPLATES -->
+    <section id="page-templates" class="page">
+      <div class="ant-card">
+        <div class="ant-card-head"><span>Recortador Visual de Plantillas (540×960)</span></div>
+        <div class="ant-card-body">
+          <div class="flex-row">
+            <select id="pCuenta" onchange="cargarCapturaTpl()"></select>
+            <input type="text" id="pNombre" placeholder="Nombre plantilla (ej: btn_rally_5m)" style="width:220px">
+            <button class="ant-btn ant-btn-primary ant-btn-sm" id="pGuardar" onclick="guardarRecorte()" disabled>Guardar recorte</button>
+          </div>
+          <div class="lienzo" id="lienzo">
+            <img id="pImg" alt="captura" draggable="false">
+            <div class="sel-rect" id="selRect"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 7: FULL LOGS -->
+    <section id="page-logs" class="page">
+      <div class="ant-card">
+        <div class="ant-card-head">
+          <span>Consola de Logs en Tiempo Real</span>
+          <div class="flex-row">
+            <select id="logFilterAcc" onchange="renderLogs()"><option value="">Todas las cuentas</option></select>
+            <select id="logFilterType" onchange="renderLogs()">
+              <option value="">Todos los niveles</option>
+              <option value="ok">✔ Hecho</option>
+              <option value="warn">⚠ Avisos</option>
+            </select>
+          </div>
+        </div>
+        <div class="ant-card-body">
+          <div class="log-list" id="fullLogs" style="max-height:70vh"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
 
 <div id="toast"></div>
 
@@ -219,260 +477,353 @@
 const $ = s => document.querySelector(s);
 const post = (u, d) => fetch(u, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(d||{})}).then(r=>r.json());
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function aviso(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display="none",3000); }
+function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display="none",2800); }
 
 const ROLE_LABELS = {
-  main: "👑 Principal",
-  rally_setter: "🐉 Setter Jefes",
-  farm: "🌾 Granja Rally",
-  gatherer: "⛏ Recolector",
-  trainer: "🐎 Entrenador T1",
-  custom: "⚙ Personalizado"
+  main: "👑 Principal", rally_setter: "🐉 Setter Jefes", farm: "🌾 Granja Rally",
+  gatherer: "⛏ Recolector", trainer: "🐎 Entrenador T1", custom: "⚙ Personalizado"
 };
-
 const TASK_META = [
-  ["rally","⚔ Rallies"], ["boss_hunt","🐉 Jefes"], ["recolectar","⛏ Recolectar"],
-  ["escudo","🛡 Escudo"], ["estamina","⚡ Estamina"], ["ayuda","🤝 Ayuda"],
-  ["diarias","📋 Diarias"], ["recaudar","🪙 Recaudar"], ["belleza","💃 Belleza"],
-  ["entrenar","🐎 Entrenar T1"], ["mercado","🛒 Mercado 💎"], ["cofres","🎁 Cofres"], ["ruleta","🎡 Ruleta"]
+  ["rally","Rallies"], ["boss_hunt","Jefes"], ["recolectar","Recolectar"],
+  ["escudo","Escudo"], ["estamina","Estamina"], ["ayuda","Ayuda"],
+  ["diarias","Diarias"], ["recaudar","Recaudar"], ["belleza","Belleza"],
+  ["entrenar","Entrenar T1"], ["mercado","Mercado 💎"], ["cofres","Cofres"], ["ruleta","Ruleta"]
 ];
 const QUICK_PILLS = ["estamina","diarias","ayuda","ruleta","belleza","recaudar","entrenar","mercado","cofres","escudo"];
+const PAGE_TITLES = {
+  overview: "Overview · Cuentas", empire: "Imperio · Recursos, Escudos y Coordinación",
+  rallies: "Gestión de Rallies · Auto-Join", bosses: "Caza de Jefes & Auto-Setter",
+  defense: "Escudos, Recolección, Estamina y T1", templates: "Plantillas (540×960)", logs: "Logs en Tiempo Real"
+};
 
-let STATE = null, editId = null, draft = null, tabKey = "rally", cfgLoaded = false;
+let STATE = null, CURRENT_PAGE = "overview", editId = null, draft = null, tabKey = "rally", cfgLoaded = false;
 
 function dur(s){ s=Math.max(0,s|0); const h=(s/3600)|0, m=((s%3600)/60)|0, sc=s%60; return h?`${h}h ${String(m).padStart(2,"0")}m`:`${m}m ${String(sc).padStart(2,"0")}s`; }
-function claseLog(m){ return /^✔/.test(m)?"bien":/^⚠|Error/.test(m)?"malo":/^[▶■🛡]/.test(m)?"sis":""; }
+function logClass(m){ return /^✔/.test(m)?"log-ok":/^⚠|Error/.test(m)?"log-warn":/^[▶■🛡]/.test(m)?"log-sis":""; }
+
+function goPage(name, btn) {
+  CURRENT_PAGE = name;
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  $("#page-" + name).classList.add("active");
+  document.querySelectorAll(".ant-menu-item").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  $("#pageTitle").textContent = PAGE_TITLES[name] || "Arista Bot";
+  if (name === "templates") cargarCapturaTpl();
+  renderAll();
+}
 
 async function refrescar() {
   try { STATE = await (await fetch("/api/estado")).json(); } catch { return; }
-  const c = STATE.config;
-  $("#cntCuentas").textContent = STATE.instancias.length;
-  $("#chipSvsHdr").textContent = c.svs ? "🛡 MODO SVS ACTIVO" : "Modo normal";
-  const cm = $("#chipMode");
-  cm.textContent = c.dry_run ? "DRY-RUN (Simulación)" : "● LIVE (Activo)";
-  cm.className = "chip " + (c.dry_run ? "dry" : "live");
-  $("#svsBtn").className = "interruptor " + (c.svs ? "on" : "");
-  if (!cfgLoaded) {
-    $("#intervalo").value = c.intervalo_segundos;
-    $("#idiomaSel").value = c.idioma_juego || "auto";
-    cfgLoaded = true;
-  }
-  if (!editId) pintarLista();
-  $("#log").innerHTML = (STATE.registro || []).map(l =>
-    `<div><span class="h">${l.hora}</span> <span class="c">${esc(l.cuenta)}</span> <span class="${claseLog(l.msg)}">${esc(l.msg)}</span></div>`
-  ).join("") || "<div class='h'>Sin actividad todavía</div>";
-  llenarSelectTpl();
+  renderAll();
 }
 
-function pintarLista() {
+function renderAll() {
+  if (!STATE) return;
+  const insts = STATE.instancias || [];
+  const cfg = STATE.config;
+
+  const online = insts.filter(x => x.runtime.online).length;
+  const running = insts.filter(x => x.config.corriendo).length;
+  const totalR = insts.reduce((s,x) => s + (x.runtime.rallies_hoy||0), 0);
+  const totalB = insts.reduce((s,x) => s + (x.runtime.jefes_hoy||0), 0);
+  const lowSh = insts.filter(x => x.runtime.shield_hours !== null && x.runtime.shield_hours < 6).length;
+
+  $("#kOnline").textContent = `${online} / ${insts.length}`;
+  $("#kRunning").textContent = `${running} / ${insts.length}`;
+  $("#kRallies").textContent = totalR;
+  $("#kBosses").textContent = totalB;
+  $("#kLowShield").textContent = lowSh;
+  $("#hdrUptime").textContent = "⏱ " + dur(STATE.uptime_seg || 0);
+
+  $("#nbAccs").textContent = insts.length;
+  $("#nbShields").textContent = lowSh ? `${lowSh} ⚠` : "OK";
+  $("#nbRallies").textContent = insts.filter(x => x.config.tareas.rally.activa).length;
+  $("#nbBosses").textContent = insts.filter(x => x.config.tareas.boss_hunt.activa).length;
+  $("#nbLogs").textContent = (STATE.registro || []).length;
+
+  const mt = $("#sideModeTag");
+  mt.textContent = cfg.dry_run ? "DRY-RUN" : "● LIVE";
+  mt.className = "ant-tag ant-tag-click " + (cfg.dry_run ? "ant-tag-gold" : "ant-tag-green");
+
+  const st = $("#sideSvsTag");
+  st.textContent = cfg.svs ? "🛡 SvS ON" : "SvS OFF";
+  st.className = "ant-tag ant-tag-click " + (cfg.svs ? "ant-tag-blue" : "");
+
+  if (!cfgLoaded) {
+    $("#intervalo").value = cfg.intervalo_segundos;
+    $("#idiomaSel").value = cfg.idioma_juego || "auto";
+    cfgLoaded = true;
+  }
+
+  llenarSelects(insts);
+  if (CURRENT_PAGE === "overview" && !editId) renderOverview(insts);
+  if (CURRENT_PAGE === "empire") renderEmpire(insts);
+  if (CURRENT_PAGE === "rallies") renderRallies(insts);
+  if (CURRENT_PAGE === "bosses") renderBosses(insts);
+  if (CURRENT_PAGE === "defense") renderDefense(insts);
+  renderLogs();
+}
+
+function shieldTag(r) {
+  if (!r.shield || r.shield === "—") return `<span class="ant-tag">🛡 —</span>`;
+  const h = r.shield_hours;
+  const cls = h !== null && h < 3 ? "ant-tag-red" : (h !== null && h < 8 ? "ant-tag-gold" : "ant-tag-green");
+  return `<span class="ant-tag ${cls}">🛡 ${esc(r.shield)}</span>`;
+}
+
+function renderOverview(insts) {
   const ts = Math.floor(Date.now() / 5000);
-  $("#lista").innerHTML = STATE.instancias.map(({config: a, runtime: r}) => {
-    const malo = r.desconectada || !r.online;
-    return `<div class="tarjeta cuenta ${a.corriendo ? "on" : ""} ${editId === a.id ? "editando" : ""}">
-      <div class="fila">
-        <div class="nombre" title="${esc(a.nombre)}">${esc(a.nombre)}</div>
-        <select class="chico" style="padding:3px 6px;font-size:12px" onchange="cambiarRol('${a.id}', this.value)">
+  $("#cardsGrid").innerHTML = insts.map(({config: a, runtime: r}) => `
+    <div class="acc-card ${a.corriendo ? "running" : ""} ${editId === a.id ? "editing" : ""}">
+      <div class="acc-head">
+        <span class="dot ${r.desconectada ? "err" : (a.corriendo ? "on" : "")}"></span>
+        <span class="acc-name" title="${esc(a.nombre)}">${esc(a.nombre)}</span>
+        <select onchange="cambiarRol('${a.id}', this.value)" style="height:24px;font-size:11px">
           ${Object.entries(ROLE_LABELS).map(([k,v]) => `<option value="${k}" ${a.rol===k?"selected":""}>${v}</option>`).join("")}
         </select>
-        <span class="chip ${a.corriendo ? "on" : (malo ? "warn" : "")}">${esc(r.estado || "Detenido")}</span>
       </div>
-      <div class="shot-mini">
-        <span class="shot-lbl">${esc(r.screen)} · ${r.evony_up ? "UP" : "DOWN"}</span>
-        <span class="shot-sh">🛡 ${esc(r.shield || "—")}</span>
+      <div class="shot-box">
+        <span class="shot-tl ant-tag ${r.evony_up ? "ant-tag-green" : "ant-tag-red"}">${esc(r.screen)} · ${r.evony_up ? "UP" : "DOWN"}</span>
+        <span class="shot-tr">${shieldTag(r)}</span>
         <img src="/api/shot/${a.puerto}?t=${ts}" alt="${esc(a.nombre)}" onerror="this.style.opacity=.15">
       </div>
-      <div class="modos">
-        <button class="modo ${a.modo==='rally'?'act':''}" onclick="cambiarModo('${a.id}','${a.modo==='rally'?'ninguno':'rally'}')">⚔ Rallies<small>${a.modo==='rally'?'PRENDIDO':'APAGADO'}</small></button>
-        <button class="modo ${a.modo==='jefes'?'act':''}" onclick="cambiarModo('${a.id}','${a.modo==='jefes'?'ninguno':'jefes'}')">🐉 Jefes<small>${a.modo==='jefes'?'PRENDIDO':'APAGADO'}</small></button>
-        <button class="modo ${a.modo==='recolectar'?'act':''}" onclick="cambiarModo('${a.id}','${a.modo==='recolectar'?'ninguno':'recolectar'}')">⛏ Recolec.<small>${a.modo==='recolectar'?'PRENDIDO':'APAGADO'}</small></button>
+      <div class="acc-body">
+        <div class="ant-segmented">
+          <button class="ant-seg-btn ${a.modo==='rally'?'active':''}" onclick="cambiarModo('${a.id}','${a.modo==='rally'?'ninguno':'rally'}')">⚔ Rallies</button>
+          <button class="ant-seg-btn ${a.modo==='jefes'?'active':''}" onclick="cambiarModo('${a.id}','${a.modo==='jefes'?'ninguno':'jefes'}')">🐉 Jefes</button>
+          <button class="ant-seg-btn ${a.modo==='recolectar'?'active':''}" onclick="cambiarModo('${a.id}','${a.modo==='recolectar'?'ninguno':'recolectar'}')">⛏ Recolec.</button>
+        </div>
+        <div class="mini-kpis">
+          <div class="mini-kpi"><span>Rallies</span><b>${r.rallies_hoy||0}</b></div>
+          <div class="mini-kpi"><span>Jefes</span><b>${r.jefes_hoy||0}</b></div>
+          <div class="mini-kpi"><span>Recolec.</span><b>${r.recolec_hoy||0}</b></div>
+          <div class="mini-kpi"><span>Activo</span><b>${a.corriendo ? dur(r.activo_seg) : "—"}</b></div>
+        </div>
+        <div class="pills">
+          ${QUICK_PILLS.map(k => {
+            const on = a.tareas[k] && a.tareas[k].activa;
+            const lbl = (TASK_META.find(x=>x[0]===k)||[k,k])[1];
+            return `<span class="ant-tag ant-tag-click ${on ? "ant-tag-blue" : ""}" onclick="togglePill('${a.id}','${k}')">${lbl}</span>`;
+          }).join("")}
+        </div>
       </div>
-      <div class="contador">
-        <div class="cuadro"><span>Rallies</span><b>${r.rallies_hoy||0}</b></div>
-        <div class="cuadro"><span>Jefes</span><b>${r.jefes_hoy||0}</b></div>
-        <div class="cuadro"><span>Recolec.</span><b>${r.recolec_hoy||0}</b></div>
-        <div class="cuadro"><span>Activo</span><b>${a.corriendo ? dur(r.activo_seg) : "—"}</b></div>
-      </div>
-      <div class="tareas-on">
-        ${QUICK_PILLS.map(k => {
-          const on = a.tareas[k] && a.tareas[k].activa;
-          const lbl = (TASK_META.find(x=>x[0]===k)||[k,k])[1];
-          return `<span class="${on?'on':''}" onclick="togglePill('${a.id}','${k}')">${on?'●':'○'} ${lbl}</span>`;
-        }).join("")}
-      </div>
-      ${a.corriendo
-        ? `<button class="stop grande" onclick="accion('detener','${a.id}')">■ DETENER</button>`
-        : `<button class="play grande" onclick="accion('iniciar','${a.id}')">▶ INICIAR</button>`}
-      <div class="pie">
-        <button class="sec chico" onclick="abrirAjustes('${a.id}')">⚙ Ajustes</button>
-        <button class="sec chico" onclick="probar('${a.id}')">🔌 Probar</button>
-        <span class="dato">:${a.puerto} · ${esc(r.resolution)}</span>
+      <div class="acc-foot">
+        ${a.corriendo
+          ? `<button class="ant-btn ant-btn-danger ant-btn-sm" style="flex:1" onclick="accion('detener','${a.id}')">■ Detener</button>`
+          : `<button class="ant-btn ant-btn-primary ant-btn-sm" style="flex:1" onclick="accion('iniciar','${a.id}')">▶ Iniciar</button>`}
+        <button class="ant-btn ant-btn-sm" onclick="abrirAjustes('${a.id}')">⚙ Ajustes</button>
+        <button class="ant-btn ant-btn-sm" onclick="probar('${a.id}')">🔌</button>
+        <span style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto}</span>
       </div>
       ${editId === a.id ? renderEditor() : ""}
-    </div>`;
+    </div>
+  `).join("");
+}
+
+function renderEmpire(insts) {
+  $("#empireTable").innerHTML = insts.map(({config: a, runtime: r}) => {
+    const pct = r.shield_hours !== null ? Math.min(100, Math.round((r.shield_hours / 72) * 100)) : 0;
+    const pcls = r.shield_hours !== null && r.shield_hours < 3 ? "err" : (r.shield_hours !== null && r.shield_hours < 8 ? "warn" : "");
+    return `<tr>
+      <td><strong>${esc(a.nombre)}</strong><div style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto} · ${esc(r.resolution)}</div></td>
+      <td><span class="ant-tag ant-tag-purple">${ROLE_LABELS[a.rol] || a.rol}</span></td>
+      <td><span class="ant-tag ${r.evony_up ? "ant-tag-green" : "ant-tag-red"}">${r.evony_up ? "UP" : "DOWN"}</span></td>
+      <td><span class="ant-tag">${esc(r.screen)}</span></td>
+      <td style="min-width:130px">${shieldTag(r)}<div class="ant-prog"><div class="ant-prog-bar ${pcls}" style="width:${pct}%"></div></div></td>
+      <td><span class="ant-tag ant-tag-blue">${esc(a.modo)}</span></td>
+      <td><strong>${r.rallies_hoy||0}</strong> / <strong>${r.jefes_hoy||0}</strong> / <strong>${r.recolec_hoy||0}</strong></td>
+      <td>${a.tareas.entrenar.activa ? `<span class="ant-tag ant-tag-green">ON (${a.tareas.entrenar.por_tanda}/t)</span>` : `<span class="ant-tag">OFF</span>`}</td>
+      <td style="max-width:220px;font-size:11px;color:var(--ant-text-sec);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((r.ocr_preview||[]).join(" · ") || "—")}</td>
+      <td><button class="ant-btn ant-btn-sm" onclick="probar('${a.id}')">↻ Leer</button></td>
+    </tr>`;
   }).join("");
+}
+
+function renderRallies(insts) {
+  $("#rallyTable").innerHTML = insts.map(({config: a, runtime: r}) => `<tr>
+    <td><strong>${esc(a.nombre)}</strong></td>
+    <td><select onchange="cambiarRol('${a.id}', this.value)">${Object.entries(ROLE_LABELS).map(([k,v])=>`<option value="${k}" ${a.rol===k?"selected":""}>${v}</option>`).join("")}</select></td>
+    <td><input type="checkbox" ${a.tareas.rally.activa?"checked":""} onchange="patchTask('${a.id}','rally',{activa:this.checked})"></td>
+    <td><input type="number" min="1" max="8" value="${a.tareas.rally.preset}" style="width:56px" onchange="patchTask('${a.id}','rally',{preset:+this.value})"></td>
+    <td><input type="number" min="1" max="15" value="${a.tareas.rally.por_vuelta}" style="width:60px" onchange="patchTask('${a.id}','rally',{por_vuelta:+this.value})"></td>
+    <td><input type="number" min="0" max="4" value="${a.tareas.rally.reserva_marchas}" style="width:56px" onchange="patchTask('${a.id}','rally',{reserva_marchas:+this.value})"></td>
+    <td><select onchange="patchTask('${a.id}','rally',{tropa_t1:this.value})">${["Caballo 1","Arquero 1","Terrestre 1"].map(v=>`<option ${a.tareas.rally.tropa_t1===v?"selected":""}>${v}</option>`).join("")}</select></td>
+    <td><input type="checkbox" ${a.tareas.rally.solo_jefes?"checked":""} onchange="patchTask('${a.id}','rally',{solo_jefes:this.checked})"></td>
+    <td><strong>${r.rallies_hoy||0}</strong> / ${r.rallies_total||0}</td>
+  </tr>`).join("");
+}
+
+function renderBosses(insts) {
+  $("#bossTable").innerHTML = insts.map(({config: a, runtime: r}) => `<tr>
+    <td><strong>${esc(a.nombre)}</strong></td>
+    <td><span class="ant-tag ant-tag-purple">${ROLE_LABELS[a.rol] || a.rol}</span></td>
+    <td><input type="checkbox" ${a.tareas.boss_hunt.activa?"checked":""} onchange="patchTask('${a.id}','boss_hunt',{activa:this.checked})"></td>
+    <td><select onchange="patchTask('${a.id}','boss_hunt',{modo:this.value})">
+      <option value="rally" ${a.tareas.boss_hunt.modo==='rally'?'selected':''}>Crear Rally</option>
+      <option value="solo" ${a.tareas.boss_hunt.modo==='solo'?'selected':''}>Solo</option>
+    </select></td>
+    <td><select onchange="patchTask('${a.id}','boss_hunt',{rally_minutos:+this.value})">${[5,10,30,60].map(m=>`<option value="${m}" ${a.tareas.boss_hunt.rally_minutos===m?'selected':''}>${m}m</option>`).join("")}</select></td>
+    <td><input type="number" min="1" max="8" value="${a.tareas.boss_hunt.preset}" style="width:54px" onchange="patchTask('${a.id}','boss_hunt',{preset:+this.value})"></td>
+    <td><input type="number" min="5" max="300" value="${a.tareas.boss_hunt.radio_alianza}" style="width:66px" onchange="patchTask('${a.id}','boss_hunt',{radio_alianza:+this.value})"></td>
+    <td>
+      <input type="number" placeholder="X" value="${a.tareas.boss_hunt.hive_x ?? ''}" style="width:58px" onchange="patchTask('${a.id}','boss_hunt',{hive_x:this.value===''?null:+this.value})">
+      <input type="number" placeholder="Y" value="${a.tareas.boss_hunt.hive_y ?? ''}" style="width:58px" onchange="patchTask('${a.id}','boss_hunt',{hive_y:this.value===''?null:+this.value})">
+    </td>
+    <td><input type="number" value="${a.tareas.boss_hunt.reserva_estamina}" style="width:72px" onchange="patchTask('${a.id}','boss_hunt',{reserva_estamina:+this.value})"></td>
+    <td><strong>${r.jefes_hoy||0}</strong></td>
+  </tr>`).join("");
+}
+
+function renderDefense(insts) {
+  const svs = STATE.config.svs;
+  $("#defenseTable").innerHTML = insts.map(({config: a, runtime: r}) => `<tr>
+    <td><strong>${esc(a.nombre)}</strong></td>
+    <td>${shieldTag(r)}</td>
+    <td><input type="checkbox" ${a.tareas.escudo.activa?"checked":""} onchange="patchTask('${a.id}','escudo',{activa:this.checked})"></td>
+    <td><select onchange="patchTask('${a.id}','escudo',{tipo:this.value})">${["8h","24h","3d","7d"].map(v=>`<option ${a.tareas.escudo.tipo===v?"selected":""}>${v}</option>`).join("")}</select></td>
+    <td><input type="number" step="0.5" value="${a.tareas.escudo.horas_antes}" style="width:64px" onchange="patchTask('${a.id}','escudo',{horas_antes:+this.value})"></td>
+    <td><input type="checkbox" ${a.tareas.recolectar.activa?"checked":""} onchange="patchTask('${a.id}','recolectar',{activa:this.checked})"> ${svs ? '<span class="ant-tag ant-tag-gold">SvS</span>' : ''}</td>
+    <td><input type="number" min="1" max="100" value="${a.tareas.estamina.minimo_pct}" style="width:60px" onchange="patchTask('${a.id}','estamina',{minimo_pct:+this.value})"></td>
+    <td><input type="checkbox" ${a.tareas.ayuda.activa?"checked":""} onchange="patchTask('${a.id}','ayuda',{activa:this.checked})"></td>
+    <td><input type="checkbox" ${a.tareas.diarias.activa?"checked":""} onchange="patchTask('${a.id}','diarias',{activa:this.checked})"></td>
+    <td><input type="checkbox" ${a.tareas.entrenar.activa?"checked":""} onchange="patchTask('${a.id}','entrenar',{activa:this.checked})"></td>
+  </tr>`).join("");
 }
 
 function renderEditor() {
   const t = draft[tabKey];
   const tabs = TASK_META.map(([k, lbl]) =>
-    `<button class="chico ${tabKey===k?'act':''}" onclick="tabKey='${k}';pintarLista()">${draft[k].activa?'🟢':'⚪'} ${lbl}</button>`
+    `<button class="ant-btn ant-btn-sm ${tabKey===k?'ant-btn-primary':''}" onclick="tabKey='${k}';renderOverview(STATE.instancias)">${draft[k].activa?'●':'○'} ${lbl}</button>`
   ).join("");
-  let body = `<div class="seccion"><label style="font-weight:700;cursor:pointer"><input type="checkbox" ${t.activa?'checked':''} onchange="draft['${tabKey}'].activa=this.checked;pintarLista()"> Tarea activada</label></div>`;
-
-  if (tabKey === "rally") {
-    body += `<div class="seccion"><h3>Auto-Join Rallies</h3>
-      <div class="fila">
-        <label>Preset <input type="number" min="1" max="8" value="${t.preset}" style="width:65px" onchange="draft.rally.preset=+this.value"></label>
-        <label>Por vuelta <input type="number" min="1" max="10" value="${t.por_vuelta}" style="width:65px" onchange="draft.rally.por_vuelta=+this.value"></label>
-        <label>Reserva marchas <input type="number" min="0" max="4" value="${t.reserva_marchas}" style="width:65px" onchange="draft.rally.reserva_marchas=+this.value"></label>
-        <label>Tropa T1 <select onchange="draft.rally.tropa_t1=this.value">
-          ${["Caballo 1","Arquero 1","Terrestre 1"].map(v=>`<option ${t.tropa_t1===v?"selected":""}>${v}</option>`).join("")}
-        </select></label>
-      </div></div>`;
-  } else if (tabKey === "boss_hunt") {
-    body += `<div class="seccion"><h3>🐉 Caza de Jefes / Crear Rally (cerca de la Alianza)</h3>
-      <div class="fila">
-        <label>Modo <select onchange="draft.boss_hunt.modo=this.value">
-          <option value="rally" ${t.modo==='rally'?'selected':''}>Crear Rally</option>
-          <option value="solo" ${t.modo==='solo'?'selected':''}>Solo</option>
-        </select></label>
-        <label>Timer <select onchange="draft.boss_hunt.rally_minutos=+this.value">
-          ${[5,10,30,60].map(m=>`<option value="${m}" ${t.rally_minutos===m?'selected':''}>${m} min</option>`).join("")}
-        </select></label>
-        <label>Preset <input type="number" min="1" max="8" value="${t.preset}" style="width:60px" onchange="draft.boss_hunt.preset=+this.value"></label>
-        <label>Radio Alianza (tiles) <input type="number" min="5" max="300" value="${t.radio_alianza}" style="width:75px" onchange="draft.boss_hunt.radio_alianza=+this.value"></label>
-      </div>
-      <div class="fila">
-        <label>Hive X <input type="number" placeholder="Auto" value="${t.hive_x ?? ''}" style="width:80px" onchange="draft.boss_hunt.hive_x=this.value===''?null:+this.value"></label>
-        <label>Hive Y <input type="number" placeholder="Auto" value="${t.hive_y ?? ''}" style="width:80px" onchange="draft.boss_hunt.hive_y=this.value===''?null:+this.value"></label>
-        <label>Reserva estamina <input type="number" value="${t.reserva_estamina}" style="width:85px" onchange="draft.boss_hunt.reserva_estamina=+this.value"></label>
-      </div></div>`;
-  } else if (tabKey === "escudo") {
-    body += `<div class="seccion"><h3>🛡 Escudo (Truce Agreement)</h3>
-      ${(t.tipo==="3d"||t.tipo==="7d")?`<div class="aviso">💎 El escudo de ${t.tipo} usa gemas (tope ${t.max_gemas}). Elegí 8h o 24h para usar solo objetos.</div>`:""}
-      <div class="fila">
-        <label>Tipo <select onchange="draft.escudo.tipo=this.value;pintarLista()">
-          <option value="8h" ${t.tipo==='8h'?'selected':''}>8 horas (objeto)</option>
-          <option value="24h" ${t.tipo==='24h'?'selected':''}>24 horas (objeto)</option>
-          <option value="3d" ${t.tipo==='3d'?'selected':''}>3 días (💎 2.500)</option>
-          <option value="7d" ${t.tipo==='7d'?'selected':''}>7 días (💎 50.000)</option>
-        </select></label>
-        <label>Renovar (&lt;h) <input type="number" step="0.5" value="${t.horas_antes}" style="width:75px" onchange="draft.escudo.horas_antes=+this.value"></label>
-        <label>Tope gemas <input type="number" step="2500" value="${t.max_gemas}" style="width:95px" onchange="draft.escudo.max_gemas=+this.value"></label>
-        <label>Cada (min) <input type="number" value="${t.cada_minutos}" style="width:70px" onchange="draft.escudo.cada_minutos=+this.value"></label>
-      </div></div>`;
-  } else if (tabKey === "entrenar") {
+  let body = `<div style="margin-bottom:10px"><label style="font-weight:600;cursor:pointer"><input type="checkbox" ${t.activa?'checked':''} onchange="draft['${tabKey}'].activa=this.checked;renderOverview(STATE.instancias)"> Tarea activada</label></div>`;
+  if (tabKey === "entrenar") {
     const r = (t.meta_caballos || 0) * 80;
     const tandas = t.meta_caballos ? Math.ceil(t.meta_caballos / Math.max(1, t.por_tanda || 16000)) : 0;
-    body += `<div class="seccion"><h3>🐎 Entrenar Caballería T1 (con calculadora)</h3>
-      <div class="fila">
-        <label>Meta caballos <input type="number" step="1000000" value="${t.meta_caballos}" style="width:140px" oninput="draft.entrenar.meta_caballos=+this.value;pintarLista()"></label>
-        <label>Por tanda <input type="number" value="${t.por_tanda}" style="width:95px" oninput="draft.entrenar.por_tanda=+this.value;pintarLista()"></label>
-        <label>Max ciclos <input type="number" value="${t.max_ciclos}" style="width:75px" onchange="draft.entrenar.max_ciclos=+this.value"></label>
-      </div>
-      ${t.meta_caballos ? `<div class="calc">🪵 Madera: <b>${(r/1e9).toFixed(2)}B</b> · 🌾 Comida: <b>${(r/1e9).toFixed(2)}B</b> · 📦 Tandas: <b>${tandas.toLocaleString()}</b></div>` : ""}
+    body += `<div class="flex-row">
+      <label>Meta caballos <input type="number" step="1000000" value="${t.meta_caballos}" style="width:120px" oninput="draft.entrenar.meta_caballos=+this.value;renderOverview(STATE.instancias)"></label>
+      <label>Por tanda <input type="number" value="${t.por_tanda}" style="width:85px" oninput="draft.entrenar.por_tanda=+this.value;renderOverview(STATE.instancias)"></label>
+      <label>Max ciclos <input type="number" value="${t.max_ciclos}" style="width:70px" onchange="draft.entrenar.max_ciclos=+this.value"></label>
+    </div>${t.meta_caballos ? `<div class="ant-alert ant-alert-info" style="margin-top:8px">🪵 Madera: <b>${(r/1e9).toFixed(2)}B</b> · 🌾 Comida: <b>${(r/1e9).toFixed(2)}B</b> · 📦 Tandas: <b>${tandas.toLocaleString()}</b></div>` : ""}`;
+  } else if (tabKey === "boss_hunt") {
+    body += `<div class="flex-row">
+      <label>Modo <select onchange="draft.boss_hunt.modo=this.value"><option value="rally" ${t.modo==='rally'?'selected':''}>Crear Rally</option><option value="solo" ${t.modo==='solo'?'selected':''}>Solo</option></select></label>
+      <label>Timer <select onchange="draft.boss_hunt.rally_minutos=+this.value">${[5,10,30,60].map(m=>`<option value="${m}" ${t.rally_minutos===m?'selected':''}>${m}m</option>`).join("")}</select></label>
+      <label>Radio Alianza <input type="number" value="${t.radio_alianza}" style="width:68px" onchange="draft.boss_hunt.radio_alianza=+this.value"></label>
+      <label>Hive X <input type="number" value="${t.hive_x ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_x=this.value===''?null:+this.value"></label>
+      <label>Hive Y <input type="number" value="${t.hive_y ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_y=this.value===''?null:+this.value"></label>
     </div>`;
-  } else if (tabKey === "recolectar") {
-    body += `<div class="seccion"><h3>⛏ Recolectar Recursos (se pausa en SvS)</h3>
-      <div class="fila">
-        <label>Nivel mín <input type="number" min="1" max="40" value="${t.nivel_min}" style="width:65px" onchange="draft.recolectar.nivel_min=+this.value"></label>
-        <label>Nivel máx <input type="number" min="1" max="40" value="${t.nivel_max}" style="width:65px" onchange="draft.recolectar.nivel_max=+this.value"></label>
-        <label>Preset <input type="number" min="1" max="8" value="${t.preset}" style="width:65px" onchange="draft.recolectar.preset=+this.value"></label>
-      </div></div>`;
-  } else if (tabKey === "estamina") {
-    body += `<div class="fila">
-      <label>Revisar cada (min) <input type="number" value="${t.cada_minutos}" style="width:75px" onchange="draft.estamina.cada_minutos=+this.value"></label>
-      <label>Recargar si baja de (%) <input type="number" value="${t.minimo_pct}" style="width:75px" onchange="draft.estamina.minimo_pct=+this.value"></label>
+  } else if (tabKey === "escudo") {
+    body += `<div class="flex-row">
+      <label>Tipo <select onchange="draft.escudo.tipo=this.value">${["8h","24h","3d","7d"].map(v=>`<option ${t.tipo===v?'selected':''}>${v}</option>`).join("")}</select></label>
+      <label>Renovar (&lt;h) <input type="number" step="0.5" value="${t.horas_antes}" style="width:68px" onchange="draft.escudo.horas_antes=+this.value"></label>
+      <label>Tope gemas <input type="number" step="2500" value="${t.max_gemas}" style="width:90px" onchange="draft.escudo.max_gemas=+this.value"></label>
     </div>`;
-  } else if (tabKey === "mercado") {
-    body += `<div class="aviso">⚠ Esta tarea GASTA GEMAS (compra estamina 50/100 en Mercado Negro).</div>
-      <div class="fila"><label>Máx gemas/día <input type="number" step="50" value="${t.max_gemas_dia}" style="width:95px" onchange="draft.mercado.max_gemas_dia=+this.value"></label></div>`;
+  } else if (tabKey === "rally") {
+    body += `<div class="flex-row">
+      <label>Preset <input type="number" min="1" max="8" value="${t.preset}" style="width:60px" onchange="draft.rally.preset=+this.value"></label>
+      <label>Por vuelta <input type="number" min="1" max="15" value="${t.por_vuelta}" style="width:60px" onchange="draft.rally.por_vuelta=+this.value"></label>
+      <label>Reserva <input type="number" min="0" max="4" value="${t.reserva_marchas}" style="width:60px" onchange="draft.rally.reserva_marchas=+this.value"></label>
+    </div>`;
   } else {
-    body += `<div class="fila"><label>Cada cuántas horas <input type="number" step="0.5" value="${t.cada_horas}" style="width:80px" onchange="draft['${tabKey}'].cada_horas=+this.value"></label></div>`;
+    body += `<div style="font-size:12px;color:var(--ant-text-sec)">Configuración activa en pestaña correspondiente.</div>`;
   }
-
-  return `<div class="ajustes"><div class="pestanas">${tabs}</div>${body}
-    <div class="fila" style="margin-top:10px">
-      <button class="play chico" onclick="guardarAjustes()">💾 Guardar ajustes</button>
-      <button class="sec chico" onclick="editId=null;draft=null;pintarLista()">Cancelar</button>
+  return `<div class="inline-ed"><div class="ed-tabs">${tabs}</div>${body}
+    <div class="flex-row" style="margin-top:12px">
+      <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="guardarAjustes()">Guardar ajustes</button>
+      <button class="ant-btn ant-btn-sm" onclick="editId=null;draft=null;renderOverview(STATE.instancias)">Cancelar</button>
     </div></div>`;
 }
 
+function renderLogs() {
+  const logs = STATE.registro || [];
+  const rowHtml = l => `<div class="log-row"><span class="log-ts">${l.hora}</span><span class="log-acc">${esc(l.cuenta)}</span><span class="${logClass(l.msg)}">${esc(l.msg)}</span></div>`;
+  $("#miniLogs").innerHTML = logs.slice(0, 40).map(rowHtml).join("") || `<div style="color:var(--ant-text-ter)">Sin actividad todavía</div>`;
+  const fa = $("#logFilterAcc").value, ft = $("#logFilterType").value;
+  const filtered = logs.filter(l => (!fa || l.cuenta === fa) && (!ft || (ft === "ok" ? /^✔/.test(l.msg) : /^⚠|Error/.test(l.msg))));
+  $("#fullLogs").innerHTML = filtered.map(rowHtml).join("") || `<div style="color:var(--ant-text-ter)">Sin eventos con ese filtro</div>`;
+}
+
+function llenarSelects(insts) {
+  if (!$("#pCuenta").options.length && insts.length) {
+    $("#pCuenta").innerHTML = insts.map(({config: a}) => `<option value="${a.puerto}">${esc(a.nombre)} (:${a.puerto})</option>`).join("");
+  }
+  if ($("#logFilterAcc").options.length <= 1 && insts.length) {
+    $("#logFilterAcc").innerHTML = `<option value="">Todas las cuentas</option><option value="SISTEMA">SISTEMA</option>` +
+      insts.map(({config: a}) => `<option value="${esc(a.nombre)}">${esc(a.nombre)}</option>`).join("");
+  }
+}
+
+async function patchTask(id, section, patch) {
+  const item = STATE.instancias.find(x => x.config.id === id);
+  const t = JSON.parse(JSON.stringify(item.config.tareas));
+  Object.assign(t[section], patch);
+  await post(`/api/tareas/${id}`, t);
+  toast("Ajuste guardado");
+  refrescar();
+}
 function abrirAjustes(id) {
-  if (editId === id) { editId = null; draft = null; pintarLista(); return; }
+  if (editId === id) { editId = null; draft = null; renderOverview(STATE.instancias); return; }
   const item = STATE.instancias.find(x => x.config.id === id);
   draft = JSON.parse(JSON.stringify(item.config.tareas));
-  editId = id; tabKey = "rally"; pintarLista();
+  editId = id; tabKey = "rally"; renderOverview(STATE.instancias);
 }
-async function guardarAjustes() { await post(`/api/tareas/${editId}`, draft); editId = null; draft = null; aviso("Ajustes guardados"); refrescar(); }
+async function guardarAjustes() { await post(`/api/tareas/${editId}`, draft); editId = null; draft = null; toast("Ajustes guardados"); refrescar(); }
 async function togglePill(id, k) {
   const item = STATE.instancias.find(x => x.config.id === id);
   const t = JSON.parse(JSON.stringify(item.config.tareas));
-  if (k === "mercado" && !t.mercado.activa && !confirm("Comprar estamina GASTA GEMAS (con tope diario). ¿Activar?")) return;
+  if (k === "mercado" && !t.mercado.activa && !confirm("Comprar estamina GASTA GEMAS. ¿Activar?")) return;
   t[k].activa = !t[k].activa;
   await post(`/api/tareas/${id}`, t);
-  aviso(`${k}: ${t[k].activa ? "activada" : "apagada"}`);
+  toast(`${k}: ${t[k].activa ? "activada" : "apagada"}`);
   refrescar();
 }
-async function cambiarModo(id, modo) { await post(`/api/modo/${id}/${modo}`); aviso("Modo: " + modo); refrescar(); }
-async function cambiarRol(id, rol) { await post(`/api/rol/${id}/${rol}`); aviso("Rol aplicado: " + ROLE_LABELS[rol]); refrescar(); }
+async function aplicarGranjas() {
+  const res = await post("/api/aplicar_granjas", {
+    preset: +$("#tplPreset").value || 1,
+    por_vuelta: +$("#tplMax").value || 10,
+    reserva_marchas: +$("#tplRes").value || 0,
+    tropa_t1: $("#tplT1").value,
+    solo_jefes: $("#tplSolo").checked,
+  });
+  toast(`Plantilla aplicada a ${res.updated} granja(s)`);
+  refrescar();
+}
+async function cambiarModo(id, modo) { await post(`/api/modo/${id}/${modo}`); toast("Modo: " + modo); refrescar(); }
+async function cambiarRol(id, rol) { await post(`/api/rol/${id}/${rol}`); toast("Rol: " + ROLE_LABELS[rol]); refrescar(); }
 async function accion(a, id) { await post(`/api/accion/${a}/${id}`); refrescar(); }
-async function todas(a) { await post(`/api/todas/${a}`); aviso(a === "iniciar" ? "Todas iniciadas" : "Todas detenidas"); refrescar(); }
-async function probar(id) { const r = await post(`/api/probar/${id}`); aviso(r.ok ? "✔ ADB TCP OK" : "⚠ " + (r.error || "Error")); refrescar(); }
-async function detectar() { await post("/api/detectar"); aviso("Escaneando instancias en paralelo..."); setTimeout(refrescar, 1500); }
+async function todas(a) { await post(`/api/todas/${a}`); toast(a === "iniciar" ? "Todas iniciadas" : "Todas detenidas"); refrescar(); }
+async function probar(id) { const r = await post(`/api/probar/${id}`); toast(r.ok ? "✔ ADB TCP OK" : "⚠ " + (r.error || "Error")); refrescar(); }
+async function detectar() { await post("/api/detectar"); toast("Escaneando instancias..."); setTimeout(refrescar, 1600); }
 async function agregar() {
   const nombre = $("#nNombre").value.trim(), puerto = +$("#nPuerto").value;
-  if (!nombre || !puerto) return aviso("Poné nombre y puerto");
+  if (!nombre || !puerto) return toast("Poné nombre y puerto");
   await post("/api/agregar", {nombre, puerto}); $("#nNombre").value=""; $("#nPuerto").value=""; refrescar();
 }
 async function toggleSvs() { STATE.config.svs = !STATE.config.svs; await guardarGeneral(); }
 async function toggleDryRun() { STATE.config.dry_run = !STATE.config.dry_run; await guardarGeneral(); }
 async function guardarGeneral() {
-  const cfg = {
+  await post("/api/config", {
     intervalo_segundos: Math.max(5, +$("#intervalo").value || 30),
     svs: !!STATE.config.svs,
     idioma_juego: $("#idiomaSel").value || "auto",
     dry_run: !!STATE.config.dry_run,
-  };
-  await post("/api/config", cfg);
-  aviso("Configuración general guardada");
+  });
+  toast("Configuración guardada");
   refrescar();
-}
-
-function vista(v) {
-  $("#v-cuentas").style.display = v === "cuentas" ? "" : "none";
-  $("#v-plantillas").style.display = v === "plantillas" ? "" : "none";
-  $("#tab-cuentas").classList.toggle("act", v === "cuentas");
-  $("#tab-plantillas").classList.toggle("act", v === "plantillas");
-  if (v === "plantillas") cargarCapturaTpl();
 }
 
 // Visual cropper
 let cropBox = null, drag0 = null;
-function llenarSelectTpl() {
-  const sel = $("#pCuenta");
-  if (!sel || sel.options.length) return;
-  sel.innerHTML = STATE.instancias.map(({config: a}) => `<option value="${a.puerto}">${esc(a.nombre)} (:${a.puerto})</option>`).join("");
-}
-function cargarCapturaTpl() {
-  const p = $("#pCuenta").value;
-  if (!p) return;
-  $("#pImg").src = `/api/shot/${p}?t=${Date.now()}`;
-}
-$("#lienzo").addEventListener("pointerdown", e => {
-  const r = $("#pImg").getBoundingClientRect();
-  drag0 = { x: e.clientX - r.left, y: e.clientY - r.top, r };
-});
+function cargarCapturaTpl() { const p = $("#pCuenta").value; if (p) $("#pImg").src = `/api/shot/${p}?t=${Date.now()}`; }
+$("#lienzo").addEventListener("pointerdown", e => { const r = $("#pImg").getBoundingClientRect(); drag0 = { x: e.clientX - r.left, y: e.clientY - r.top, r }; });
 window.addEventListener("pointermove", e => {
   if (!drag0) return;
   const x2 = Math.max(0, Math.min(drag0.r.width, e.clientX - drag0.r.left));
   const y2 = Math.max(0, Math.min(drag0.r.height, e.clientY - drag0.r.top));
-  const x = Math.min(drag0.x, x2), y = Math.min(drag0.y, y2);
-  const w = Math.abs(x2 - drag0.x), h = Math.abs(y2 - drag0.y);
+  const x = Math.min(drag0.x, x2), y = Math.min(drag0.y, y2), w = Math.abs(x2 - drag0.x), h = Math.abs(y2 - drag0.y);
   const sr = $("#selRect");
-  sr.style.display = "block"; sr.style.left = x + "px"; sr.style.top = y + "px"; sr.style.width = w + "px"; sr.style.height = h + "px";
-  const img = $("#pImg");
-  const sx = img.naturalWidth / drag0.r.width, sy = img.naturalHeight / drag0.r.height;
+  sr.style.display = "block"; sr.style.left = x+"px"; sr.style.top = y+"px"; sr.style.width = w+"px"; sr.style.height = h+"px";
+  const img = $("#pImg"), sx = img.naturalWidth / drag0.r.width, sy = img.naturalHeight / drag0.r.height;
   cropBox = { x: Math.round(x*sx), y: Math.round(y*sy), w: Math.max(1, Math.round(w*sx)), h: Math.max(1, Math.round(h*sy)) };
   $("#pGuardar").disabled = false;
 });
@@ -480,11 +831,11 @@ window.addEventListener("pointerup", () => { drag0 = null; });
 async function guardarRecorte() {
   if (!cropBox) return;
   const r = await post("/api/recortar", { puerto: +$("#pCuenta").value, nombre: $("#pNombre").value || "btn_custom", ...cropBox });
-  aviso(r.ok ? "✔ Plantilla guardada" : "⚠ " + r.error);
+  toast(r.ok ? "✔ Plantilla guardada" : "⚠ " + r.error);
 }
 
 refrescar();
-setInterval(refrescar, 4000);
+setInterval(refrescar, 4500);
 </script>
 </body>
 </html>

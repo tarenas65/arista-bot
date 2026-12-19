@@ -82,6 +82,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/modo/:id/:modo", post(api_modo))
         .route("/api/rol/:id/:rol", post(api_rol))
         .route("/api/tareas/:id", post(api_tareas))
+        .route("/api/aplicar_granjas", post(api_aplicar_granjas))
         .route("/api/probar/:id", post(api_probar))
         .route("/api/detectar", post(api_detectar))
         .route("/api/agregar", post(api_agregar))
@@ -95,7 +96,7 @@ async fn main() -> anyhow::Result<()> {
         .and_then(|s| s.parse().ok())
         .unwrap_or(8800);
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    println!("MurderBot Rust Control Center running at http://{}", addr);
+    println!("Arista Bot Control Center (Rust) running at http://{}", addr);
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, app).await?;
     Ok(())
@@ -267,6 +268,40 @@ async fn api_tareas(
     eng.save_store().await;
     eng.log(&nombre, "✔ Ajustes guardados").await;
     Json(json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+struct FarmRallyTpl {
+    preset: u8,
+    por_vuelta: u8,
+    reserva_marchas: u8,
+    tropa_t1: String,
+    solo_jefes: bool,
+}
+
+async fn api_aplicar_granjas(
+    State(eng): State<BotEngine>,
+    Json(tpl): Json<FarmRallyTpl>,
+) -> Json<Value> {
+    let count = {
+        let mut st = eng.state.write().await;
+        let mut n = 0usize;
+        for acc in st.accounts.values_mut() {
+            if acc.rol == RoleProfile::Farm {
+                acc.tareas.rally.activa = true;
+                acc.tareas.rally.preset = tpl.preset;
+                acc.tareas.rally.por_vuelta = tpl.por_vuelta;
+                acc.tareas.rally.reserva_marchas = tpl.reserva_marchas;
+                acc.tareas.rally.tropa_t1 = tpl.tropa_t1.clone();
+                acc.tareas.rally.solo_jefes = tpl.solo_jefes;
+                n += 1;
+            }
+        }
+        n
+    };
+    eng.save_store().await;
+    eng.log("SISTEMA", format!("✔ Plantilla de rallies aplicada a {} granja(s)", count)).await;
+    Json(json!({ "ok": true, "updated": count }))
 }
 
 async fn api_probar(State(eng): State<BotEngine>, AxPath(id): AxPath<String>) -> Json<Value> {
