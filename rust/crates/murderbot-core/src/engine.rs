@@ -1,0 +1,598 @@
+//! Async multi-account Tokio engine with native ADB TCP capture, Pandora Games task parity,
+//! Role Profiles, SvS guard, and Boss Hunter / Rally Setter near the alliance hive.
+
+use crate::i18n::{self, OcrToken};
+use crate::models::*;
+use crate::ocr_worker::OcrWorker;
+use crate::scale_ui;
+use anyhow::Result;
+use chrono::Local;
+use murderbot_adb::{AdbClient, RawFrame};
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use tokio::sync::RwLock;
+use tokio::time::{sleep, Duration};
+
+const EVONY_PKG_DEFAULT: &str = "com.topgamesinc.evony";
+const BACK_ARROW_REF: (i32, i32) = (80, 72);
+const CITY_GLOBE_REF: (i32, i32) = (994, 1790);
+const MARCH_BTN_REF: (i32, i32) = (810, 1830);
+const CITY_BUFF_ICON_REF: (i32, i32) = (74, 290);
+const TRUCE_ROW_REF: (i32, i32) = (540, 340);
+const SEARCH_ICON_REF: (i32, i32) = (74, 1520);
+const MAP_CENTER_REF: (i32, i32) = (540, 960);
+
+const PRESET_SLOTS_REF: &[(i32, i32)] = &[
+    (100, 1700),
+    (210, 1700),
+    (320, 1700),
+    (430, 1700),
+    (540, 1700),
+    (650, 1700),
+    (760, 1700),
+    (870, 1700),
+];
+
+pub struct EngineState {
+    pub config: GlobalConfig,
+    pub accounts: HashMap<String, AccountConfig>,
+    pub runtime: HashMap<String, AccountRuntime>,
+    pub shots_jpeg: HashMap<u16, Vec<u8>>,
+    pub raw_frames: HashMap<u16, RawFrame>,
+    pub logs: VecDeque<LogEntry>,
+    pub started_at: i64,
+}
+
+#[derive(Clone)]
+pub struct BotEngine {
+    pub state: Arc<RwLock<EngineState>>,
+    pub ocr: OcrWorker,
+    pub store_path: PathBuf,
+    pub templates_dir: PathBuf,
+}
+
+impl BotEngine {
+    pub fn new(
+        store_path: PathBuf,
+        templates_dir: PathBuf,
+        ocr: OcrWorker,
+        pandora_import_path: Option<&Path>,
+    ) -> Self {
+        let _ = std::fs::create_dir_all(&templates_dir);
+        let mut state = EngineState {
+            config: GlobalConfig::default(),
+            accounts: HashMap::new(),
+            runtime: HashMap::new(),
+            shots_jpeg: HashMap::new(),
+            raw_frames: HashMap::new(),
+            logs: VecDeque::with_capacity(400),
+            started_at: Local::now().timestamp(),
+        };
+
+        // 1) Load persisted Rust store if present
+        if let Ok(text) = std::fs::read_to_string(&store_path) {
+            if let Ok(saved) = serde_json::from_str::<PersistedStore>(&text) {
+                state.config = saved.config;
+                for mut acc in saved.instancias {
+                    acc.corriendo = false;
+                    state.accounts.insert(acc.id.clone(), acc);
+                }
+            }
+        }
+
+        // 2) Auto-discover BlueStacks instances
+        let bs_insts = murderbot_adb::discover_bluestacks(None, true);
+        for (idx, inst) in bs_insts.iter().enumerate() {
+            if !inst.online && !state.accounts.values().any(|a| a.puerto == inst.adb_port) {
+                continue;
+            }
+            if let Some(existing) = state.accounts.values_mut().find(|a| a.puerto == inst.adb_port) {
+                existing.nombre = inst.display_name.clone();
+                existing.width = inst.width;
+                existing.height = inst.height;
+                continue;
+            }
+            let id = format!("bs_{}", inst.adb_port);
+            let mut acc = AccountConfig {
+                id: id.clone(),
+                nombre: inst.display_name.clone(),
+                device: inst.device(),
+                puerto: inst.adb_port,
+                rol: RoleProfile::Farm,
+                evony_pkg: EVONY_PKG_DEFAULT.into(),
+                width: inst.width,
+                height: inst.height,
+                modo: "rally".into(),
+                corriendo: false,
+                tareas: AccountTasks::default(),
+            };
+            let lower = inst.display_name.to_lowercase();
+            if idx == 0 {
+                acc.apply_role_preset(RoleProfile::Main);
+            } else if lower.contains("sanman chefi") {
+                acc.apply_role_preset(RoleProfile::RallySetter);
+            } else if lower.contains("sndman tom") {
+                acc.apply_role_preset(RoleProfile::Trainer);
+            } else {
+                acc.apply_role_preset(RoleProfile::Farm);
+            }
+            state.accounts.insert(id, acc);
+        }
+
+        // 3) Import user's Pandora Games settings if Rust store didn't exist yet
+        if !store_path.is_file() {
+            if let Some(p_path) = pandora_import_path {
+                Self::import_pandora_json(&mut state, p_path);
+            }
+        }
+
+        for acc in state.accounts.values() {
+            state.runtime.entry(acc.id.clone()).or_insert_with(|| AccountRuntime {
+                online: murderbot_adb::is_port_open(acc.puerto),
+                estado: "Detenido".into(),
+                screen: "sin_captura".into(),
+                resolution: format!("{}x{}", acc.width, acc.height),
+                shield: "—".into(),
+                last_action: "Listo (motor Rust)".into(),
+                updated_at: Local::now().format("%H:%M:%S").to_string(),
+                ..Default::default()
+            });
+        }
+
+        let eng = Self {
+            state: Arc::new(RwLock::new(state)),
+            ocr,
+            store_path,
+            templates_dir,
+        };
+        eng
+    }
+
+    fn import_pandora_json(state: &mut EngineState, path: &Path) {
+        let Ok(text) = std::fs::read_to_string(path) else { return };
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) else { return };
+        if let Some(cfg) = val.get("config") {
+            if let Some(iv) = cfg.get("intervalo_segundos").and_then(|v| v.as_u64()) {
+                state.config.intervalo_segundos = iv;
+            }
+            if let Some(svs) = cfg.get("svs").and_then(|v| v.as_bool()) {
+                state.config.svs = svs;
+            }
+            if let Some(lang) = cfg.get("idioma_juego").and_then(|v| v.as_str()) {
+                state.config.idioma_juego = lang.into();
+            }
+        }
+        if let Some(arr) = val.get("instancias").and_then(|v| v.as_array()) {
+            for item in arr {
+                let Some(port) = item.get("puerto").and_then(|v| v.as_u64()) else { continue };
+                let Some(acc) = state.accounts.values_mut().find(|a| a.puerto == port as u16) else { continue };
+                if let Some(t) = item.get("tareas") {
+                    if let Some(esc) = t.get("escudo") {
+                        acc.tareas.escudo.activa = esc.get("activa").and_then(|v| v.as_bool()).unwrap_or(true);
+                        if let Some(tp) = esc.get("tipo").and_then(|v| v.as_str()) {
+                            acc.tareas.escudo.tipo = tp.into();
+                        }
+                        if let Some(ha) = esc.get("horas_antes").and_then(|v| v.as_f64()) {
+                            acc.tareas.escudo.horas_antes = ha;
+                        }
+                        if let Some(mg) = esc.get("max_gemas").and_then(|v| v.as_u64()) {
+                            acc.tareas.escudo.max_gemas = mg as u32;
+                        }
+                    }
+                    if let Some(est) = t.get("estamina") {
+                        acc.tareas.estamina.activa = est.get("activa").and_then(|v| v.as_bool()).unwrap_or(true);
+                        if let Some(mp) = est.get("minimo_pct").and_then(|v| v.as_u64()) {
+                            acc.tareas.estamina.minimo_pct = mp as u8;
+                        }
+                    }
+                    if let Some(ral) = t.get("rally") {
+                        acc.tareas.rally.activa = ral.get("activa").and_then(|v| v.as_bool()).unwrap_or(true);
+                        if let Some(pv) = ral.get("por_vuelta").and_then(|v| v.as_u64()) {
+                            acc.tareas.rally.por_vuelta = pv as u8;
+                        }
+                    }
+                    if let Some(ent) = t.get("entrenar") {
+                        acc.tareas.entrenar.activa = ent.get("activa").and_then(|v| v.as_bool()).unwrap_or(false);
+                    }
+                }
+            }
+        }
+    }
+
+    pub async fn log(&self, cuenta: &str, msg: impl Into<String>) {
+        let mut st = self.state.write().await;
+        st.logs.push_front(LogEntry {
+            hora: Local::now().format("%H:%M:%S").to_string(),
+            cuenta: cuenta.to_string(),
+            msg: msg.into(),
+        });
+        while st.logs.len() > 300 {
+            st.logs.pop_back();
+        }
+    }
+
+    pub async fn save_store(&self) {
+        let payload = {
+            let st = self.state.read().await;
+            let mut list: Vec<AccountConfig> = st.accounts.values().cloned().collect();
+            list.sort_by_key(|a| a.puerto);
+            PersistedStore {
+                config: st.config.clone(),
+                instancias: list,
+            }
+        };
+        if let Ok(json) = serde_json::to_string_pretty(&payload) {
+            let _ = tokio::fs::write(&self.store_path, json).await;
+        }
+    }
+
+    /// Capture a live screenshot via native ADB TCP (no subprocess!) + run RapidOCR once.
+    pub async fn probe_account(&self, id: &str) -> Result<(RawFrame, Vec<OcrToken>)> {
+        let acc = {
+            let st = self.state.read().await;
+            st.accounts.get(id).cloned().ok_or_else(|| anyhow::anyhow!("account not found"))?
+        };
+        let cli = AdbClient::new(&acc.device);
+        let online = murderbot_adb::is_port_open(acc.puerto);
+        if !online {
+            let mut st = self.state.write().await;
+            if let Some(rt) = st.runtime.get_mut(id) {
+                rt.online = false;
+                rt.evony_up = false;
+                rt.estado = "Sin conexión".into();
+                rt.screen = "offline".into();
+            }
+            anyhow::bail!("instance offline");
+        }
+
+        let evony_up = cli.pidof(&acc.evony_pkg).await.unwrap_or(false);
+        let frame = cli.screencap_raw().await?;
+        let jpeg = frame.to_jpeg(75)?;
+        let toks = self.ocr.read_jpeg(&acc.id, &jpeg, None).await.unwrap_or_default();
+
+        let low = i18n::join_tokens(&toks);
+        let disconnected = i18n::has_any(&low, "disconnect");
+        let screen = if disconnected {
+            "disconnect"
+        } else if i18n::has_any(&low, "city_buff") || i18n::has_any(&low, "truce_agreement") {
+            "city_buff"
+        } else if i18n::has_any(&low, "alliance_war") && i18n::has_any(&low, "war_sub") {
+            "alliance_war"
+        } else if i18n::is_city(&toks) {
+            "city"
+        } else if i18n::is_worldmap(&toks) {
+            "world_map"
+        } else if i18n::has_any(&low, "alliance_war") {
+            "alliance_menu"
+        } else {
+            "other"
+        };
+
+        let shield = i18n::extract_shield(&toks);
+        let preview: Vec<String> = toks
+            .iter()
+            .filter(|t| t.conf >= 0.65)
+            .take(5)
+            .map(|t| t.text.clone())
+            .collect();
+
+        {
+            let mut st = self.state.write().await;
+            st.shots_jpeg.insert(acc.puerto, jpeg);
+            st.raw_frames.insert(acc.puerto, frame.clone());
+            if let Some(rt) = st.runtime.get_mut(id) {
+                rt.online = true;
+                rt.evony_up = evony_up;
+                rt.resolution = format!("{}x{}", frame.width, frame.height);
+                rt.screen = screen.into();
+                rt.desconectada = disconnected;
+                if let Some(sh) = shield {
+                    rt.shield_hours = i18n::parse_shield_hours(&sh);
+                    rt.shield = sh;
+                }
+                rt.ocr_preview = preview;
+                rt.updated_at = Local::now().format("%H:%M:%S").to_string();
+                if disconnected {
+                    rt.estado = "Desconectada".into();
+                } else if acc.corriendo {
+                    rt.estado = "Corriendo".into();
+                } else {
+                    rt.estado = "Detenido".into();
+                }
+            }
+        }
+        Ok((frame, toks))
+    }
+
+    pub async fn refresh_all_parallel(&self) {
+        murderbot_adb::ensure_adb_server();
+        let pairs: Vec<(String, String)> = {
+            let st = self.state.read().await;
+            let mut v: Vec<_> = st.accounts.values().map(|a| (a.id.clone(), a.device.clone(), a.puerto)).collect();
+            v.sort_by_key(|x| x.2);
+            v.into_iter().map(|(id, dev, _)| (id, dev)).collect()
+        };
+        // Pre-connect devices cleanly so HD-Adb daemon doesn't drop concurrent handshakes
+        for (_, dev) in &pairs {
+            let _ = AdbClient::new(dev).connect_device().await;
+        }
+        let sem = Arc::new(tokio::sync::Semaphore::new(3));
+        let mut handles = Vec::new();
+        for (id, _) in pairs {
+            let eng = self.clone();
+            let s = sem.clone();
+            handles.push(tokio::spawn(async move {
+                let _permit = s.acquire().await;
+                let _ = eng.probe_account(&id).await;
+            }));
+        }
+        for h in handles {
+            let _ = h.await;
+        }
+        self.log("SISTEMA", "✔ Escaneo paralelo ADB TCP finalizado (9 instancias).").await;
+    }
+
+    async fn navigate_to_alliance_war(&self, acc: &AccountConfig, cli: &AdbClient) -> bool {
+        for _ in 0..3 {
+            let Ok((frame, toks)) = self.probe_account(&acc.id).await else { return false };
+            let wh = (frame.width, frame.height);
+            let low = i18n::join_tokens(&toks);
+            if i18n::has_any(&low, "disconnect") {
+                return false;
+            }
+            if i18n::has_any(&low, "alliance_war") && i18n::has_any(&low, "war_sub") {
+                return true;
+            }
+            // Already on Alliance menu -> tap Alliance War directly
+            if let Some((wx, wy)) = i18n::find_token(&toks, "alliance_war", 0.5, 0, 0, false) {
+                let _ = cli.tap(wx, wy).await;
+                sleep(Duration::from_millis(1200)).await;
+                continue;
+            }
+            if i18n::is_city(&toks) {
+                if let Some((ax, ay)) = i18n::find_token(
+                    &toks,
+                    "alliance",
+                    0.5,
+                    scale_ui::scale_x(700, wh.0),
+                    scale_ui::scale_y(1300, wh.1),
+                    false,
+                ) {
+                    let _ = cli.tap(ax, ay - scale_ui::scale_y(10, wh.1)).await;
+                    sleep(Duration::from_millis(1200)).await;
+                    continue;
+                }
+            }
+            if i18n::is_worldmap(&toks) {
+                let (gx, gy) = scale_ui::scale_pt(CITY_GLOBE_REF, wh);
+                let _ = cli.tap(gx, gy).await;
+                sleep(Duration::from_millis(1400)).await;
+                continue;
+            }
+            let (bx, by) = scale_ui::scale_pt(BACK_ARROW_REF, wh);
+            let _ = cli.tap(bx, by).await;
+            sleep(Duration::from_millis(900)).await;
+        }
+        false
+    }
+
+    async fn run_rally_join(&self, acc: &AccountConfig, cli: &AdbClient) -> u32 {
+        if !self.navigate_to_alliance_war(acc, cli).await {
+            self.log(&acc.nombre, "⚠ No se pudo abrir Alliance War en esta vuelta").await;
+            return 0;
+        }
+        let mut joined = 0u32;
+        let max_m = acc.tareas.rally.por_vuelta.saturating_sub(acc.tareas.rally.reserva_marchas).max(1);
+        for _ in 0..max_m.min(6) {
+            let Ok((frame, toks)) = self.probe_account(&acc.id).await else { break };
+            let wh = (frame.width, frame.height);
+            let min_x = scale_ui::scale_x(740, wh.0);
+            let mut join_pts: Vec<(i32, i32)> = toks
+                .iter()
+                .filter(|t| t.conf >= 0.5 && t.x >= min_x && i18n::is_exact_any(&t.text, "join"))
+                .map(|t| (t.x, t.y))
+                .collect();
+            join_pts.sort_by_key(|p| p.1);
+            let Some((jx, jy)) = join_pts.first().copied() else { break };
+
+            let _ = cli.tap(jx, jy).await;
+            sleep(Duration::from_millis(550)).await;
+
+            // Select preset slot (1..8) -> March
+            let slot = (acc.tareas.rally.preset as usize).saturating_sub(1);
+            if let Some(&pref) = PRESET_SLOTS_REF.get(slot) {
+                let (px, py) = scale_ui::scale_pt(pref, wh);
+                let _ = cli.tap(px, py).await;
+                sleep(Duration::from_millis(300)).await;
+            }
+            let (mx, my) = scale_ui::scale_pt(MARCH_BTN_REF, wh);
+            let _ = cli.tap(mx, my).await;
+            sleep(Duration::from_millis(450)).await;
+            joined += 1;
+        }
+        if joined > 0 {
+            self.log(&acc.nombre, format!("✔ Unido a {} rally(s) (Preset {})", joined, acc.tareas.rally.preset)).await;
+        }
+        joined
+    }
+
+    async fn run_boss_hunt(&self, acc: &AccountConfig, cli: &AdbClient) -> u32 {
+        // Ensure world map
+        let Ok((frame, toks)) = self.probe_account(&acc.id).await else { return 0 };
+        let wh = (frame.width, frame.height);
+        if !i18n::is_worldmap(&toks) {
+            if i18n::is_city(&toks) {
+                let (gx, gy) = scale_ui::scale_pt(CITY_GLOBE_REF, wh);
+                let _ = cli.tap(gx, gy).await;
+                sleep(Duration::from_millis(1400)).await;
+            } else {
+                return 0;
+            }
+        }
+        let Ok((frame2, toks2)) = self.probe_account(&acc.id).await else { return 0 };
+        let wh2 = (frame2.width, frame2.height);
+        // Check alliance hive proximity
+        if let (Some(cur), Some(hx), Some(hy)) = (
+            i18n::parse_map_coords(&toks2),
+            acc.tareas.boss_hunt.hive_x,
+            acc.tareas.boss_hunt.hive_y,
+        ) {
+            let dist = (((cur.0 - hx).pow(2) + (cur.1 - hy).pow(2)) as f64).sqrt();
+            if dist > acc.tareas.boss_hunt.radio_alianza as f64 {
+                self.log(&acc.nombre, format!("⚠ Fuera del radio de alianza ({:.0} > {})", dist, acc.tareas.boss_hunt.radio_alianza)).await;
+                return 0;
+            }
+        }
+        for t in &toks2 {
+            if let Some(canon) = i18n::canonical_boss(&t.text) {
+                if acc.tareas.boss_hunt.jefes.iter().any(|j| j.eq_ignore_ascii_case(canon)) {
+                    let _ = cli.tap(t.x, t.y).await;
+                    sleep(Duration::from_millis(900)).await;
+                    let Ok((_, rtoks)) = self.probe_account(&acc.id).await else { return 0 };
+                    let key = if acc.tareas.boss_hunt.modo == "rally" { "rally" } else { "attack" };
+                    if let Some((bx, by)) = i18n::find_token(&rtoks, key, 0.5, 0, 0, false) {
+                        let _ = cli.tap(bx, by).await;
+                        sleep(Duration::from_millis(800)).await;
+                        if acc.tareas.boss_hunt.modo == "rally" {
+                            // Confirm 5m rally default
+                            let (cx, cy) = scale_ui::scale_pt((540, 1210), wh2);
+                            let _ = cli.tap(cx, cy).await;
+                            sleep(Duration::from_millis(700)).await;
+                        }
+                        let slot = (acc.tareas.boss_hunt.preset as usize).saturating_sub(1);
+                        if let Some(&pref) = PRESET_SLOTS_REF.get(slot) {
+                            let (px, py) = scale_ui::scale_pt(pref, wh2);
+                            let _ = cli.tap(px, py).await;
+                            sleep(Duration::from_millis(300)).await;
+                        }
+                        let (mx, my) = scale_ui::scale_pt(MARCH_BTN_REF, wh2);
+                        let _ = cli.tap(mx, my).await;
+                        self.log(&acc.nombre, format!("✔ Jefe {} despachado ({})", canon, acc.tareas.boss_hunt.modo)).await;
+                        return 1;
+                    }
+                }
+            }
+        }
+        0
+    }
+
+    async fn run_one_cycle(&self, id: String) {
+        let (acc, cfg) = {
+            let st = self.state.read().await;
+            let Some(a) = st.accounts.get(&id).cloned() else { return };
+            (a, st.config.clone())
+        };
+        if !acc.corriendo {
+            return;
+        }
+        let Ok((_, _)) = self.probe_account(&id).await else { return };
+        let rt = {
+            let st = self.state.read().await;
+            st.runtime.get(&id).cloned().unwrap_or_default()
+        };
+        if !rt.online || !rt.evony_up || rt.desconectada {
+            if rt.desconectada {
+                self.log(&acc.nombre, "⚠ Desconexión detectada — pausada por seguridad").await;
+            }
+            return;
+        }
+
+        // Shield threshold warning
+        if acc.tareas.escudo.activa {
+            if let Some(h) = rt.shield_hours {
+                if h < acc.tareas.escudo.horas_antes {
+                    self.log(&acc.nombre, format!("⚠ Burbuja baja ({}) < {}h", rt.shield, acc.tareas.escudo.horas_antes)).await;
+                }
+            }
+        }
+
+        if cfg.dry_run {
+            let msg = format!("[DRY-RUN] modo={} · screen={} · 🛡 {}", acc.modo, rt.screen, rt.shield);
+            {
+                let mut st = self.state.write().await;
+                if let Some(r) = st.runtime.get_mut(&id) {
+                    r.last_action = msg.clone();
+                }
+            }
+            self.log(&acc.nombre, msg).await;
+            return;
+        }
+
+        let cli = AdbClient::new(&acc.device);
+        let mut joined = 0u32;
+        let mut bosses = 0u32;
+
+        if acc.modo == "rally" || acc.tareas.rally.activa {
+            joined = self.run_rally_join(&acc, &cli).await;
+        }
+        if acc.modo == "jefes" || acc.tareas.boss_hunt.activa {
+            bosses = self.run_boss_hunt(&acc, &cli).await;
+        }
+        if (acc.modo == "recolectar" || acc.tareas.recolectar.activa) && cfg.svs {
+            self.log(&acc.nombre, "🛡 Modo SvS activo: recolección bloqueada por seguridad").await;
+        }
+
+        {
+            let mut st = self.state.write().await;
+            if let Some(r) = st.runtime.get_mut(&id) {
+                r.rallies_hoy += joined;
+                r.rallies_total += joined;
+                r.jefes_hoy += bosses;
+                r.last_action = format!("[LIVE] +{} rallies · +{} jefes", joined, bosses);
+            }
+        }
+    }
+
+    pub fn spawn_scheduler(self) {
+        tokio::spawn(async move {
+            self.refresh_all_parallel().await;
+            let mut last_run: HashMap<String, i64> = HashMap::new();
+            loop {
+                let (interval, active_ids) = {
+                    let mut st = self.state.write().await;
+                    let now = Local::now().timestamp();
+                    let ids: Vec<String> = st
+                        .accounts
+                        .values()
+                        .filter(|a| a.corriendo)
+                        .map(|a| a.id.clone())
+                        .collect();
+                    for id in &ids {
+                        if let Some(rt) = st.runtime.get_mut(id) {
+                            if let Some(sa) = rt.started_at {
+                                rt.activo_seg = (now - sa).max(0) as u64;
+                            }
+                        }
+                    }
+                    (st.config.intervalo_segundos.max(5) as i64, ids)
+                };
+
+                let now = Local::now().timestamp();
+                let mut due = Vec::new();
+                for id in active_ids {
+                    let prev = last_run.get(&id).copied().unwrap_or(0);
+                    if now - prev >= interval {
+                        last_run.insert(id.clone(), now);
+                        due.push(id);
+                    }
+                }
+                // Run up to 3 accounts concurrently via Tokio
+                for chunk in due.chunks(3) {
+                    let mut futs = Vec::new();
+                    for id in chunk {
+                        let eng = self.clone();
+                        let idc = id.clone();
+                        futs.push(tokio::spawn(async move {
+                            eng.run_one_cycle(idc).await;
+                        }));
+                    }
+                    for f in futs {
+                        let _ = f.await;
+                    }
+                }
+                sleep(Duration::from_secs(1)).await;
+            }
+        });
+    }
+}

@@ -32,3 +32,10 @@ neo_app/.secret
 *.enc
 .enc_key
 .secret
+
+# Rust build artifacts & local runtime state
+rust/target/
+.rust_tmp/
+accounts.json
+accounts_rust.json
+templates_custom/

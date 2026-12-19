@@ -44,6 +44,18 @@ TOKENS: dict[str, tuple[str, ...]] = {
     "use_item": ("use item", "select an item", "usar objeto", "selecciona un objeto", "seleccionar objeto"),
     "use": ("use", "usar"),
 
+    # Shield / Gather / Dailies
+    "city_buff": ("city buff", "mejora de ciudad", "beneficio de ciudad"),
+    "truce_agreement": ("truce agreement", "acuerdo de tregua", "tregua"),
+    "gather": ("gather", "recolectar"),
+    "food": ("farm", "food", "granja", "comida"),
+    "lumber": ("sawmill", "lumber", "aserradero", "madera"),
+    "stone": ("quarry", "stone", "cantera", "piedra"),
+    "ore": ("mine", "ore", "mina", "mineral"),
+    "alliance_help": ("help", "help all", "ayuda", "ayudar a todos"),
+    "alliance_gift": ("alliance gift", "regalo de alianza", "cofre de alianza"),
+    "claim": ("claim", "claim all", "reclamar", "recoger todo", "recoger"),
+
     # Popups / Sales / Currency
     "sale_words": (
         "chf", "eur", "usd", "€", "$", "purchase", "comprar", "%return",
@@ -103,26 +115,41 @@ def join_tokens(ocr_tokens) -> str:
 
 
 def has_any(text: str, key: str) -> bool:
-    """True if normalized `text` contains any EN or ES variant for `key`."""
+    """True if normalized `text` contains any EN or ES variant for `key`.
+    Matches both spaced and spaceless forms (RapidOCR at 540x960 often omits spaces,
+    e.g. 'AllianceWar', 'TruceAgreement', 'MonsterWar')."""
     norm = normalize(text)
-    return any(tok in norm for tok in TOKENS.get(key, ()))
+    flat = norm.replace(" ", "")
+    for tok in TOKENS.get(key, ()):
+        if tok in norm or tok.replace(" ", "") in flat:
+            return True
+    return False
 
 
 def is_exact_any(text: str, key: str) -> bool:
     """True if normalized `text` equals any EN or ES variant for `key`."""
     norm = normalize(text)
-    return norm in TOKENS.get(key, ())
+    flat = norm.replace(" ", "")
+    for tok in TOKENS.get(key, ()):
+        if norm == tok or flat == tok.replace(" ", ""):
+            return True
+    return False
 
 
 def find_token(ocr_tokens, key: str, min_conf: float = 0.5,
                xmin: int = 0, ymin: int = 0, exact: bool = False):
-    """Find the first OCR token matching any EN/ES variant of `key`. Returns (cx, cy) or None."""
+    """Find the first OCR token matching any EN/ES variant of `key` (space-tolerant).
+    Returns (cx, cy) or None."""
     variants = TOKENS.get(key, ())
     for txt, (cx, cy), conf in (ocr_tokens or []):
         if conf < min_conf or cx < xmin or cy < ymin:
             continue
         norm = normalize(txt)
-        matched = (norm in variants) if exact else any(v in norm for v in variants)
+        flat = norm.replace(" ", "")
+        if exact:
+            matched = any(norm == v or flat == v.replace(" ", "") for v in variants)
+        else:
+            matched = any(v in norm or v.replace(" ", "") in flat for v in variants)
         if matched:
             return (cx, cy)
     return None

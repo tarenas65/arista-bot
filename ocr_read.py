@@ -9,6 +9,8 @@ Fast (~0.4s full frame; crop a region to go faster). Lazy-loads the engine.
 """
 
 import re
+import threading
+from collections import OrderedDict
 from hashlib import blake2b
 
 import cv2
@@ -16,27 +18,46 @@ import cv2
 USE_ANGLE_CLS = False
 DET_LIMIT_SIDE_LEN = 640
 NUMBER_UPSCALE = 2
+INTRA_OP_THREADS = 2
+INTER_OP_THREADS = 1
+CACHE_MAX_ITEMS = 64
 
 _ENGINE = None
 _REC_ENGINE = None
-_CACHE = {}
+_INIT_LOCK = threading.Lock()
+_INFER_LOCK = threading.Lock()
+_CACHE_LOCK = threading.Lock()
+_CACHE = OrderedDict()
 
 
 def _engine():
     global _ENGINE
     if _ENGINE is None:
-        from rapidocr_onnxruntime import RapidOCR
-        _ENGINE = RapidOCR(use_angle_cls=USE_ANGLE_CLS,
-                           det_limit_side_len=DET_LIMIT_SIDE_LEN,
-                           det_model_path=None)
+        with _INIT_LOCK:
+            if _ENGINE is None:
+                from rapidocr_onnxruntime import RapidOCR
+                _ENGINE = RapidOCR(
+                    use_angle_cls=USE_ANGLE_CLS,
+                    det_limit_side_len=DET_LIMIT_SIDE_LEN,
+                    det_model_path=None,
+                    intra_op_num_threads=INTRA_OP_THREADS,
+                    inter_op_num_threads=INTER_OP_THREADS,
+                )
     return _ENGINE
 
 
 def _rec_engine():
     global _REC_ENGINE
     if _REC_ENGINE is None:
-        from rapidocr_onnxruntime import RapidOCR
-        _REC_ENGINE = RapidOCR(use_angle_cls=USE_ANGLE_CLS, use_text_det=False)
+        with _INIT_LOCK:
+            if _REC_ENGINE is None:
+                from rapidocr_onnxruntime import RapidOCR
+                _REC_ENGINE = RapidOCR(
+                    use_angle_cls=USE_ANGLE_CLS,
+                    use_text_det=False,
+                    intra_op_num_threads=INTRA_OP_THREADS,
+                    inter_op_num_threads=INTER_OP_THREADS,
+                )
     return _REC_ENGINE
 
 
@@ -59,7 +80,8 @@ def _cache_key(img, ox, oy):
 
 def clear_cache():
     """Clear cached OCR reads."""
-    _CACHE.clear()
+    with _CACHE_LOCK:
+        _CACHE.clear()
 
 
 def read_all(img, box=None, cache=False):
@@ -68,16 +90,26 @@ def read_all(img, box=None, cache=False):
     Set cache=True to reuse results for identical crop pixels."""
     img, ox, oy = _crop(img, box)
     key = _cache_key(img, ox, oy) if cache else None
-    if key in _CACHE:
-        return list(_CACHE[key])
-    res, _ = _engine()(img)
+    if key is not None:
+        with _CACHE_LOCK:
+            hit = _CACHE.get(key)
+            if hit is not None:
+                _CACHE.move_to_end(key)
+                return list(hit)
+    eng = _engine()
+    with _INFER_LOCK:
+        res, _ = eng(img)
     out = []
     for pts, txt, conf in (res or []):
         cx = int((pts[0][0] + pts[2][0]) / 2) + ox
         cy = int((pts[0][1] + pts[2][1]) / 2) + oy
         out.append((txt, (cx, cy), float(conf)))
-    if cache:
-        _CACHE[key] = tuple(out)
+    if key is not None:
+        with _CACHE_LOCK:
+            _CACHE[key] = tuple(out)
+            _CACHE.move_to_end(key)
+            while len(_CACHE) > CACHE_MAX_ITEMS:
+                _CACHE.popitem(last=False)
     return out
 
 
@@ -122,7 +154,9 @@ def read_number_fast(img, box=None, pick="largest", upscale=NUMBER_UPSCALE):
     if upscale and upscale != 1:
         gray = cv2.resize(gray, None, fx=upscale, fy=upscale,
                           interpolation=cv2.INTER_CUBIC)
-    res, _ = _rec_engine()(gray)
+    eng = _rec_engine()
+    with _INFER_LOCK:
+        res, _ = eng(gray)
     if res:
         text = res[0][1].strip()
         if re.fullmatch(r"[\d,.\s]+", text):
@@ -141,10 +175,12 @@ def read_gems(img):
     return None
 
 
-def screen_hint(img):
-    """Cheap text-based screen guess to corroborate the template FSM (EN + ES)."""
+def screen_hint(img, tokens=None):
+    """Cheap text-based screen guess to corroborate the template FSM (EN + ES).
+    Pass `tokens` when `read_all(img)` was already computed to avoid double OCR."""
     import i18n_ocr
-    texts = i18n_ocr.join_tokens(read_all(img))
+    toks = read_all(img) if tokens is None else tokens
+    texts = i18n_ocr.join_tokens(toks)
     if i18n_ocr.has_any(texts, "disconnect"):
         return "disconnect"
     if ("finish all" in texts or "terminar todo" in texts) and i18n_ocr.has_any(texts, "use"):

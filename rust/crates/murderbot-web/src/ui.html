@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MurderBot Rust · Pandora Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#07060c; --panel:#13101d; --panel2:#0d0b15; --borde:#2a2140;
+    --acento:#9d4dff; --acento2:#c77dff; --oro:#f2c14e; --oro2:#ffdf8a;
+    --txt:#f1ecfa; --gris:#9188a8; --ok:#3ee08f; --mal:#ff5c6c; --cyan:#38bdf8;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; color:var(--txt); font-family:"Rajdhani","Segoe UI",system-ui,sans-serif; font-size:15px; font-weight:500;
+    background: radial-gradient(1200px 600px at 10% -10%, rgba(157,77,255,.18), transparent 60%),
+                radial-gradient(900px 500px at 110% 10%, rgba(242,193,78,.10), transparent 60%), var(--bg);
+    min-height:100vh;
+  }
+  header {
+    padding:8px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; position:sticky; top:0; z-index:10;
+    background:linear-gradient(180deg, rgba(10,8,18,.97), rgba(10,8,18,.88)); backdrop-filter:blur(8px);
+    border-bottom:1px solid rgba(242,193,78,.28); box-shadow:0 6px 30px rgba(0,0,0,.5);
+  }
+  .logo {
+    width:36px; height:36px; border-radius:10px; display:grid; place-items:center; font-family:Cinzel,serif; font-weight:900;
+    font-size:18px; color:#1a1030; background:linear-gradient(135deg,var(--oro2),var(--oro) 45%,var(--acento) 100%);
+    box-shadow:0 0 22px rgba(242,193,78,.45);
+  }
+  h1 {
+    font-family:Cinzel,serif; font-size:18px; margin:0; letter-spacing:2.5px; font-weight:900;
+    background:linear-gradient(90deg,#fff,var(--oro2)); -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  h1 span { background:linear-gradient(90deg,var(--oro),var(--acento2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  nav { display:flex; gap:6px; margin-left:10px; }
+  nav button { background:transparent; color:var(--gris); font-size:15px; padding:7px 14px; border-bottom:3px solid transparent; border-radius:8px 8px 0 0; }
+  nav button.act { color:var(--oro2); border-bottom-color:var(--oro); background:rgba(242,193,78,.06); }
+  .der { margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  main { padding:16px 20px 40px; max-width:1480px; margin:0 auto; }
+  .cols { display:grid; grid-template-columns:1fr 330px; gap:18px; align-items:start; }
+  @media (max-width:1050px){ .cols { grid-template-columns:1fr; } }
+  h2 { font-family:Cinzel,serif; font-size:13px; letter-spacing:2px; color:var(--oro); margin:0 0 10px; text-transform:uppercase; }
+  h3 { font-family:Cinzel,serif; font-size:12px; letter-spacing:1.5px; color:var(--oro2); margin:0 0 8px; text-transform:uppercase; }
+  .tarjeta {
+    background:linear-gradient(180deg, rgba(255,255,255,.03), transparent), var(--panel);
+    border:1px solid var(--borde); border-radius:14px; padding:14px; margin-bottom:14px; box-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  .cuenta.on { border-color:rgba(62,224,143,.5); box-shadow:0 0 0 1px rgba(62,224,143,.25), 0 10px 40px rgba(62,224,143,.10); }
+  .fila { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .fila + .fila { margin-top:8px; }
+  .nombre { font-family:Cinzel,serif; font-weight:900; font-size:17px; letter-spacing:.4px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chip { font-size:12px; padding:3px 9px; border-radius:30px; background:#221b33; color:var(--gris); font-weight:700; white-space:nowrap; }
+  .chip.on { background:rgba(62,224,143,.14); color:var(--ok); }
+  .chip.on::before { content:"● "; animation:latido 1.4s infinite; }
+  .chip.warn { background:rgba(255,92,108,.14); color:var(--mal); }
+  .chip.rust { background:rgba(242,193,78,.14); color:var(--oro2); border:1px solid rgba(242,193,78,.35); }
+  .chip.dry { background:rgba(245,158,11,.16); color:#fbbf24; cursor:pointer; }
+  .chip.live { background:rgba(62,224,143,.16); color:var(--ok); cursor:pointer; }
+  @keyframes latido { 50% { opacity:.25; } }
+  button {
+    border:0; border-radius:10px; padding:8px 13px; font-weight:700; cursor:pointer; font-size:14px; letter-spacing:.4px;
+    background:#241c38; color:var(--txt); font-family:inherit; transition:transform .08s, filter .15s;
+  }
+  button:hover { filter:brightness(1.18); } button:active { transform:scale(.97); }
+  .play { background:linear-gradient(135deg,var(--acento2),var(--acento)); color:#fff; box-shadow:0 4px 18px rgba(157,77,255,.4); }
+  .stop { background:linear-gradient(135deg,#ff7b88,var(--mal)); color:#fff; box-shadow:0 4px 18px rgba(255,92,108,.35); }
+  .grande { width:100%; font-family:Cinzel,serif; font-size:15px; letter-spacing:2px; padding:9px; border-radius:10px; margin-top:10px; }
+  .chico { padding:5px 10px; font-size:13px; }
+  .sec { background:transparent; border:1px solid var(--borde); color:var(--gris); }
+  input, select { background:#0b0913; border:1px solid var(--borde); color:var(--txt); border-radius:9px; padding:6px 9px; font-size:14px; font-family:inherit; }
+  input:focus, select:focus { outline:none; border-color:var(--oro); }
+
+  #lista { display:grid; grid-template-columns:repeat(auto-fill, minmax(310px, 1fr)); gap:12px; margin-bottom:14px; }
+  #lista .tarjeta { margin:0; }
+  #lista .cuenta.editando { grid-column:1 / -1; }
+
+  .shot-mini { margin-top:8px; background:#05040a; border:1px solid var(--borde); border-radius:10px; height:170px; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
+  .shot-mini img { max-height:100%; max-width:100%; object-fit:contain; }
+  .shot-lbl { position:absolute; top:6px; left:6px; background:rgba(7,6,12,.82); border:1px solid var(--borde); border-radius:6px; padding:2px 7px; font-size:11px; color:var(--oro2); }
+  .shot-sh { position:absolute; top:6px; right:6px; background:rgba(7,6,12,.82); border:1px solid var(--borde); border-radius:6px; padding:2px 7px; font-size:11px; color:var(--cyan); font-weight:700; }
+
+  .modos { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:9px; }
+  .modo {
+    padding:7px 4px; font-size:12px; font-family:Cinzel,serif; letter-spacing:.5px; border:2px solid var(--borde);
+    background:var(--panel2); color:var(--gris); border-radius:10px; display:flex; flex-direction:column; align-items:center; gap:2px;
+  }
+  .modo.act { border-color:var(--oro); color:#1a1030; background:linear-gradient(135deg,var(--oro2),var(--oro)); box-shadow:0 0 18px rgba(242,193,78,.3); }
+  .modo small { font-size:9px; font-family:Rajdhani,sans-serif; font-weight:700; }
+
+  .contador { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px; }
+  .cuadro { background:var(--panel2); border:1px solid var(--borde); border-radius:10px; padding:5px 4px; text-align:center; }
+  .cuadro span { display:block; font-size:10px; color:var(--gris); text-transform:uppercase; }
+  .cuadro b { font-family:Cinzel,serif; font-size:17px; color:var(--oro2); }
+
+  .tareas-on { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
+  .tareas-on span { font-size:11px; padding:2px 8px; border-radius:20px; background:#1d1730; color:var(--gris); cursor:pointer; user-select:none; }
+  .tareas-on span:hover { outline:1px solid var(--oro); }
+  .tareas-on span.on { background:rgba(62,224,143,.14); color:var(--ok); }
+
+  .pie { display:flex; gap:6px; margin-top:9px; align-items:center; flex-wrap:wrap; }
+  .dato { color:var(--gris); font-size:12px; }
+  .pie .dato { margin-left:auto; }
+
+  .ajustes { margin-top:12px; padding-top:12px; border-top:1px solid var(--borde); }
+  .pestanas { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .pestanas button.act { background:linear-gradient(135deg,var(--acento2),var(--acento)); color:#fff; }
+  .seccion { margin-bottom:12px; }
+  .ayuda { font-size:13px; color:var(--gris); margin:0 0 8px; line-height:1.4; }
+  .opc { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; margin:0 6px 6px 0; border-radius:30px; border:1px solid var(--borde); cursor:pointer; font-size:13px; background:var(--panel2); }
+  .opc.sel { border-color:var(--oro); background:rgba(242,193,78,.14); color:var(--oro2); }
+  .calc { margin:8px 0; padding:10px 12px; border-radius:10px; background:rgba(62,224,143,.10); border:1px solid rgba(62,224,143,.35); font-size:14px; line-height:1.6; }
+  .aviso { background:rgba(242,193,78,.08); border:1px solid rgba(242,193,78,.35); color:var(--oro2); border-radius:10px; padding:8px 12px; font-size:13px; margin-bottom:10px; }
+
+  .config { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:900px){ .config { grid-template-columns:1fr; } }
+  .interruptor { display:inline-flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; font-size:15px; }
+  .interruptor i { width:46px; height:24px; border-radius:20px; background:#2a2140; position:relative; transition:.2s; display:inline-block; }
+  .interruptor i::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:var(--gris); transition:.2s; }
+  .interruptor.on i { background:var(--ok); } .interruptor.on i::after { left:25px; background:#fff; }
+
+  .lateral { position:sticky; top:66px; }
+  .log { font-family:Consolas,monospace; font-size:12px; max-height:calc(100vh - 140px); overflow:auto; }
+  .log div { padding:5px 0; border-bottom:1px solid #1d1730; line-height:1.35; }
+  .log .h { color:var(--gris); } .log .c { color:var(--oro); font-weight:700; }
+  .log .bien { color:var(--ok); } .log .malo { color:#ff9aa4; } .log .sis { color:var(--acento2); }
+
+  .lienzo { position:relative; margin-top:12px; user-select:none; display:inline-block; max-width:360px; }
+  .lienzo img { width:100%; border-radius:10px; display:block; }
+  .sel-rect { position:absolute; border:2px solid var(--oro); background:rgba(242,193,78,.18); display:none; pointer-events:none; }
+  #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--panel); border:1px solid var(--oro); padding:12px 22px; border-radius:12px; font-size:15px; font-weight:700; display:none; z-index:30; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">M</div>
+  <h1>MURDERBOT <span>· RUST EDITION</span></h1>
+  <nav>
+    <button id="tab-cuentas" class="act" onclick="vista('cuentas')">⚔ Cuentas</button>
+    <button id="tab-plantillas" onclick="vista('plantillas')">🛠 Plantillas</button>
+  </nav>
+  <div class="der">
+    <span class="chip rust" id="chipEngine">🦀 Rust · Tokio · ADB TCP</span>
+    <span class="chip dry" id="chipMode" onclick="toggleDryRun()" title="Tocá para alternar DRY-RUN / LIVE">DRY-RUN</span>
+    <button class="play" onclick="todas('iniciar')">▶ Iniciar todas</button>
+    <button class="stop" onclick="todas('detener')">■ Detener todas</button>
+  </div>
+</header>
+
+<main>
+  <div id="v-cuentas" class="cols">
+    <section>
+      <h2>⚔ Mis cuentas (<span id="cntCuentas">0</span>) · <span id="chipSvsHdr"></span></h2>
+      <div id="lista"></div>
+
+      <div class="config">
+        <div class="tarjeta">
+          <h3>🔍 Agregar / Detectar cuentas</h3>
+          <div class="fila">
+            <button class="play" onclick="detectar()">🔍 Detectar instancias de BlueStacks</button>
+          </div>
+          <details style="margin-top:10px"><summary class="dato" style="cursor:pointer">Agregar a mano</summary>
+            <div class="fila" style="margin-top:8px">
+              <input id="nNombre" placeholder="Nombre" style="flex:1;min-width:110px">
+              <input id="nPuerto" type="number" placeholder="Puerto (5605)" style="width:120px">
+              <button onclick="agregar()">+ Agregar</button>
+            </div>
+          </details>
+        </div>
+
+        <div class="tarjeta">
+          <h3>⚙ General</h3>
+          <div class="fila">
+            <span>Una vuelta cada</span>
+            <input id="intervalo" type="number" min="5" max="300" style="width:72px"> <span>segundos</span>
+          </div>
+          <div class="fila" style="gap:16px">
+            <span class="interruptor" id="svsBtn" onclick="toggleSvs()"><i></i>🛡 Modo SvS</span>
+            <select id="idiomaSel" onchange="guardarGeneral()">
+              <option value="auto">🌐 Auto (ES/EN)</option>
+              <option value="es">🇪🇸 Español</option>
+              <option value="en">🇬🇧 English</option>
+            </select>
+            <button class="play chico" onclick="guardarGeneral()">Guardar</button>
+          </div>
+          <p class="ayuda" style="margin-top:6px">Durante <b>Modo SvS</b> el bot bloquea automáticamente la recolección para evitar ataques afuera. Los rallies, jefes y escudos siguen activos.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="lateral">
+      <h2>📜 Actividad en tiempo real</h2>
+      <div class="tarjeta log" id="log"></div>
+    </section>
+  </div>
+
+  <!-- PLANTILLAS VISUAL CROPPER -->
+  <div id="v-plantillas" style="display:none">
+    <div class="tarjeta">
+      <h3>🛠 Recortador visual de plantillas (540×960)</h3>
+      <p class="ayuda">Elegí una cuenta, arrastrá sobre su captura en vivo para recortar un botón y guardalo en <code>templates_custom/</code>.</p>
+      <div class="fila">
+        <select id="pCuenta" onchange="cargarCapturaTpl()"></select>
+        <input id="pNombre" placeholder="Nombre plantilla (ej: btn_rally_5m)">
+        <button class="play" id="pGuardar" onclick="guardarRecorte()" disabled>📌 Guardar recorte</button>
+      </div>
+      <div class="lienzo" id="lienzo">
+        <img id="pImg" alt="captura" draggable="false">
+        <div class="sel-rect" id="selRect"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const post = (u, d) => fetch(u, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(d||{})}).then(r=>r.json());
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function aviso(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display="none",3000); }
+
+const ROLE_LABELS = {
+  main: "👑 Principal",
+  rally_setter: "🐉 Setter Jefes",
+  farm: "🌾 Granja Rally",
+  gatherer: "⛏ Recolector",
+  trainer: "🐎 Entrenador T1",
+  custom: "⚙ Personalizado"
+};
+
+const TASK_META = [
+  ["rally","⚔ Rallies"], ["boss_hunt","🐉 Jefes"], ["recolectar","⛏ Recolectar"],
+  ["escudo","🛡 Escudo"], ["estamina","⚡ Estamina"], ["ayuda","🤝 Ayuda"],
+  ["diarias","📋 Diarias"], ["recaudar","🪙 Recaudar"], ["belleza","💃 Belleza"],
+  ["entrenar","🐎 Entrenar T1"], ["mercado","🛒 Mercado 💎"], ["cofres","🎁 Cofres"], ["ruleta","🎡 Ruleta"]
+];
+const QUICK_PILLS = ["estamina","diarias","ayuda","ruleta","belleza","recaudar","entrenar","mercado","cofres","escudo"];
+
+let STATE = null, editId = null, draft = null, tabKey = "rally", cfgLoaded = false;
+
+function dur(s){ s=Math.max(0,s|0); const h=(s/3600)|0, m=((s%3600)/60)|0, sc=s%60; return h?`${h}h ${String(m).padStart(2,"0")}m`:`${m}m ${String(sc).padStart(2,"0")}s`; }
+function claseLog(m){ return /^✔/.test(m)?"bien":/^⚠|Error/.test(m)?"malo":/^[▶■🛡]/.test(m)?"sis":""; }
+
+async function refrescar() {
+  try { STATE = await (await fetch("/api/estado")).json(); } catch { return; }
+  const c = STATE.config;
+  $("#cntCuentas").textContent = STATE.instancias.length;
+  $("#chipSvsHdr").textContent = c.svs ? "🛡 MODO SVS ACTIVO" : "Modo normal";
+  const cm = $("#chipMode");
+  cm.textContent = c.dry_run ? "DRY-RUN (Simulación)" : "● LIVE (Activo)";
+  cm.className = "chip " + (c.dry_run ? "dry" : "live");
+  $("#svsBtn").className = "interruptor " + (c.svs ? "on" : "");
+  if (!cfgLoaded) {
+    $("#intervalo").value = c.intervalo_segundos;
+    $("#idiomaSel").value = c.idioma_juego || "auto";
+    cfgLoaded = true;
+  }
+  if (!editId) pintarLista();
+  $("#log").innerHTML = (STATE.registro || []).map(l =>
+    `<div><span class="h">${l.hora}</span> <span class="c">${esc(l.cuenta)}</span> <span class="${claseLog(l.msg)}">${esc(l.msg)}</span></div>`
+  ).join("") || "<div class='h'>Sin actividad todavía</div>";
+  llenarSelectTpl();
+}
+
+function pintarLista() {
+  const ts = Math.floor(Date.now() / 5000);
+  $("#lista").innerHTML = STATE.instancias.map(({config: a, runtime: r}) => {
+    const malo = r.desconectada || !r.online;
+    return `<div class="tarjeta cuenta ${a.corriendo ? "on" : ""} ${editId === a.id ? "editando" : ""}">
+      <div class="fila">
+        <div class="nombre" title="${esc(a.nombre)}">${esc(a.nombre)}</div>
+        <select class="chico" style="padding:3px 6px;font-size:12px" onchange="cambiarRol('${a.id}', this.value)">
+          ${Object.entries(ROLE_LABELS).map(([k,v]) => `<option value="${k}" ${a.rol===k?"selected":""}>${v}</option>`).join("")}
+        </select>
+        <span class="chip ${a.corriendo ? "on" : (malo ? "warn" : "")}">${esc(r.estado || "Detenido")}</span>
+      </div>
+      <div class="shot-mini">
+        <span class="shot-lbl">${esc(r.screen)} · ${r.evony_up ? "UP" : "DOWN"}</span>
+        <span class="shot-sh">🛡 ${esc(r.shield || "—")}</span>
+        <img src="/api/shot/${a.puerto}?t=${ts}" alt="${esc(a.nombre)}" onerror="this.style.opacity=.15">
+      </div>
+      <div class="modos">
+        <button class="modo ${a.modo==='rally'?'act':''}" onclick="cambiarModo('${a.id}','${a.modo==='rally'?'ninguno':'rally'}')">⚔ Rallies<small>${a.modo==='rally'?'PRENDIDO':'APAGADO'}</small></button>
+        <button class="modo ${a.modo==='jefes'?'act':''}" onclick="cambiarModo('${a.id}','${a.modo==='jefes'?'ninguno':'jefes'}')">🐉 Jefes<small>${a.modo==='jefes'?'PRENDIDO':'APAGADO'}</small></button>
+        <button class="modo ${a.modo==='recolectar'?'act':''}" onclick="cambiarModo('${a.id}','${a.modo==='recolectar'?'ninguno':'recolectar'}')">⛏ Recolec.<small>${a.modo==='recolectar'?'PRENDIDO':'APAGADO'}</small></button>
+      </div>
+      <div class="contador">
+        <div class="cuadro"><span>Rallies</span><b>${r.rallies_hoy||0}</b></div>
+        <div class="cuadro"><span>Jefes</span><b>${r.jefes_hoy||0}</b></div>
+        <div class="cuadro"><span>Recolec.</span><b>${r.recolec_hoy||0}</b></div>
+        <div class="cuadro"><span>Activo</span><b>${a.corriendo ? dur(r.activo_seg) : "—"}</b></div>
+      </div>
+      <div class="tareas-on">
+        ${QUICK_PILLS.map(k => {
+          const on = a.tareas[k] && a.tareas[k].activa;
+          const lbl = (TASK_META.find(x=>x[0]===k)||[k,k])[1];
+          return `<span class="${on?'on':''}" onclick="togglePill('${a.id}','${k}')">${on?'●':'○'} ${lbl}</span>`;
+        }).join("")}
+      </div>
+      ${a.corriendo
+        ? `<button class="stop grande" onclick="accion('detener','${a.id}')">■ DETENER</button>`
+        : `<button class="play grande" onclick="accion('iniciar','${a.id}')">▶ INICIAR</button>`}
+      <div class="pie">
+        <button class="sec chico" onclick="abrirAjustes('${a.id}')">⚙ Ajustes</button>
+        <button class="sec chico" onclick="probar('${a.id}')">🔌 Probar</button>
+        <span class="dato">:${a.puerto} · ${esc(r.resolution)}</span>
+      </div>
+      ${editId === a.id ? renderEditor() : ""}
+    </div>`;
+  }).join("");
+}
+
+function renderEditor() {
+  const t = draft[tabKey];
+  const tabs = TASK_META.map(([k, lbl]) =>
+    `<button class="chico ${tabKey===k?'act':''}" onclick="tabKey='${k}';pintarLista()">${draft[k].activa?'🟢':'⚪'} ${lbl}</button>`
+  ).join("");
+  let body = `<div class="seccion"><label style="font-weight:700;cursor:pointer"><input type="checkbox" ${t.activa?'checked':''} onchange="draft['${tabKey}'].activa=this.checked;pintarLista()"> Tarea activada</label></div>`;
+
+  if (tabKey === "rally") {
+    body += `<div class="seccion"><h3>Auto-Join Rallies</h3>
+      <div class="fila">
+        <label>Preset <input type="number" min="1" max="8" value="${t.preset}" style="width:65px" onchange="draft.rally.preset=+this.value"></label>
+        <label>Por vuelta <input type="number" min="1" max="10" value="${t.por_vuelta}" style="width:65px" onchange="draft.rally.por_vuelta=+this.value"></label>
+        <label>Reserva marchas <input type="number" min="0" max="4" value="${t.reserva_marchas}" style="width:65px" onchange="draft.rally.reserva_marchas=+this.value"></label>
+        <label>Tropa T1 <select onchange="draft.rally.tropa_t1=this.value">
+          ${["Caballo 1","Arquero 1","Terrestre 1"].map(v=>`<option ${t.tropa_t1===v?"selected":""}>${v}</option>`).join("")}
+        </select></label>
+      </div></div>`;
+  } else if (tabKey === "boss_hunt") {
+    body += `<div class="seccion"><h3>🐉 Caza de Jefes / Crear Rally (cerca de la Alianza)</h3>
+      <div class="fila">
+        <label>Modo <select onchange="draft.boss_hunt.modo=this.value">
+          <option value="rally" ${t.modo==='rally'?'selected':''}>Crear Rally</option>
+          <option value="solo" ${t.modo==='solo'?'selected':''}>Solo</option>
+        </select></label>
+        <label>Timer <select onchange="draft.boss_hunt.rally_minutos=+this.value">
+          ${[5,10,30,60].map(m=>`<option value="${m}" ${t.rally_minutos===m?'selected':''}>${m} min</option>`).join("")}
+        </select></label>
+        <label>Preset <input type="number" min="1" max="8" value="${t.preset}" style="width:60px" onchange="draft.boss_hunt.preset=+this.value"></label>
+        <label>Radio Alianza (tiles) <input type="number" min="5" max="300" value="${t.radio_alianza}" style="width:75px" onchange="draft.boss_hunt.radio_alianza=+this.value"></label>
+      </div>
+      <div class="fila">
+        <label>Hive X <input type="number" placeholder="Auto" value="${t.hive_x ?? ''}" style="width:80px" onchange="draft.boss_hunt.hive_x=this.value===''?null:+this.value"></label>
+        <label>Hive Y <input type="number" placeholder="Auto" value="${t.hive_y ?? ''}" style="width:80px" onchange="draft.boss_hunt.hive_y=this.value===''?null:+this.value"></label>
+        <label>Reserva estamina <input type="number" value="${t.reserva_estamina}" style="width:85px" onchange="draft.boss_hunt.reserva_estamina=+this.value"></label>
+      </div></div>`;
+  } else if (tabKey === "escudo") {
+    body += `<div class="seccion"><h3>🛡 Escudo (Truce Agreement)</h3>
+      ${(t.tipo==="3d"||t.tipo==="7d")?`<div class="aviso">💎 El escudo de ${t.tipo} usa gemas (tope ${t.max_gemas}). Elegí 8h o 24h para usar solo objetos.</div>`:""}
+      <div class="fila">
+        <label>Tipo <select onchange="draft.escudo.tipo=this.value;pintarLista()">
+          <option value="8h" ${t.tipo==='8h'?'selected':''}>8 horas (objeto)</option>
+          <option value="24h" ${t.tipo==='24h'?'selected':''}>24 horas (objeto)</option>
+          <option value="3d" ${t.tipo==='3d'?'selected':''}>3 días (💎 2.500)</option>
+          <option value="7d" ${t.tipo==='7d'?'selected':''}>7 días (💎 50.000)</option>
+        </select></label>
+        <label>Renovar (&lt;h) <input type="number" step="0.5" value="${t.horas_antes}" style="width:75px" onchange="draft.escudo.horas_antes=+this.value"></label>
+        <label>Tope gemas <input type="number" step="2500" value="${t.max_gemas}" style="width:95px" onchange="draft.escudo.max_gemas=+this.value"></label>
+        <label>Cada (min) <input type="number" value="${t.cada_minutos}" style="width:70px" onchange="draft.escudo.cada_minutos=+this.value"></label>
+      </div></div>`;
+  } else if (tabKey === "entrenar") {
+    const r = (t.meta_caballos || 0) * 80;
+    const tandas = t.meta_caballos ? Math.ceil(t.meta_caballos / Math.max(1, t.por_tanda || 16000)) : 0;
+    body += `<div class="seccion"><h3>🐎 Entrenar Caballería T1 (con calculadora)</h3>
+      <div class="fila">
+        <label>Meta caballos <input type="number" step="1000000" value="${t.meta_caballos}" style="width:140px" oninput="draft.entrenar.meta_caballos=+this.value;pintarLista()"></label>
+        <label>Por tanda <input type="number" value="${t.por_tanda}" style="width:95px" oninput="draft.entrenar.por_tanda=+this.value;pintarLista()"></label>
+        <label>Max ciclos <input type="number" value="${t.max_ciclos}" style="width:75px" onchange="draft.entrenar.max_ciclos=+this.value"></label>
+      </div>
+      ${t.meta_caballos ? `<div class="calc">🪵 Madera: <b>${(r/1e9).toFixed(2)}B</b> · 🌾 Comida: <b>${(r/1e9).toFixed(2)}B</b> · 📦 Tandas: <b>${tandas.toLocaleString()}</b></div>` : ""}
+    </div>`;
+  } else if (tabKey === "recolectar") {
+    body += `<div class="seccion"><h3>⛏ Recolectar Recursos (se pausa en SvS)</h3>
+      <div class="fila">
+        <label>Nivel mín <input type="number" min="1" max="40" value="${t.nivel_min}" style="width:65px" onchange="draft.recolectar.nivel_min=+this.value"></label>
+        <label>Nivel máx <input type="number" min="1" max="40" value="${t.nivel_max}" style="width:65px" onchange="draft.recolectar.nivel_max=+this.value"></label>
+        <label>Preset <input type="number" min="1" max="8" value="${t.preset}" style="width:65px" onchange="draft.recolectar.preset=+this.value"></label>
+      </div></div>`;
+  } else if (tabKey === "estamina") {
+    body += `<div class="fila">
+      <label>Revisar cada (min) <input type="number" value="${t.cada_minutos}" style="width:75px" onchange="draft.estamina.cada_minutos=+this.value"></label>
+      <label>Recargar si baja de (%) <input type="number" value="${t.minimo_pct}" style="width:75px" onchange="draft.estamina.minimo_pct=+this.value"></label>
+    </div>`;
+  } else if (tabKey === "mercado") {
+    body += `<div class="aviso">⚠ Esta tarea GASTA GEMAS (compra estamina 50/100 en Mercado Negro).</div>
+      <div class="fila"><label>Máx gemas/día <input type="number" step="50" value="${t.max_gemas_dia}" style="width:95px" onchange="draft.mercado.max_gemas_dia=+this.value"></label></div>`;
+  } else {
+    body += `<div class="fila"><label>Cada cuántas horas <input type="number" step="0.5" value="${t.cada_horas}" style="width:80px" onchange="draft['${tabKey}'].cada_horas=+this.value"></label></div>`;
+  }
+
+  return `<div class="ajustes"><div class="pestanas">${tabs}</div>${body}
+    <div class="fila" style="margin-top:10px">
+      <button class="play chico" onclick="guardarAjustes()">💾 Guardar ajustes</button>
+      <button class="sec chico" onclick="editId=null;draft=null;pintarLista()">Cancelar</button>
+    </div></div>`;
+}
+
+function abrirAjustes(id) {
+  if (editId === id) { editId = null; draft = null; pintarLista(); return; }
+  const item = STATE.instancias.find(x => x.config.id === id);
+  draft = JSON.parse(JSON.stringify(item.config.tareas));
+  editId = id; tabKey = "rally"; pintarLista();
+}
+async function guardarAjustes() { await post(`/api/tareas/${editId}`, draft); editId = null; draft = null; aviso("Ajustes guardados"); refrescar(); }
+async function togglePill(id, k) {
+  const item = STATE.instancias.find(x => x.config.id === id);
+  const t = JSON.parse(JSON.stringify(item.config.tareas));
+  if (k === "mercado" && !t.mercado.activa && !confirm("Comprar estamina GASTA GEMAS (con tope diario). ¿Activar?")) return;
+  t[k].activa = !t[k].activa;
+  await post(`/api/tareas/${id}`, t);
+  aviso(`${k}: ${t[k].activa ? "activada" : "apagada"}`);
+  refrescar();
+}
+async function cambiarModo(id, modo) { await post(`/api/modo/${id}/${modo}`); aviso("Modo: " + modo); refrescar(); }
+async function cambiarRol(id, rol) { await post(`/api/rol/${id}/${rol}`); aviso("Rol aplicado: " + ROLE_LABELS[rol]); refrescar(); }
+async function accion(a, id) { await post(`/api/accion/${a}/${id}`); refrescar(); }
+async function todas(a) { await post(`/api/todas/${a}`); aviso(a === "iniciar" ? "Todas iniciadas" : "Todas detenidas"); refrescar(); }
+async function probar(id) { const r = await post(`/api/probar/${id}`); aviso(r.ok ? "✔ ADB TCP OK" : "⚠ " + (r.error || "Error")); refrescar(); }
+async function detectar() { await post("/api/detectar"); aviso("Escaneando instancias en paralelo..."); setTimeout(refrescar, 1500); }
+async function agregar() {
+  const nombre = $("#nNombre").value.trim(), puerto = +$("#nPuerto").value;
+  if (!nombre || !puerto) return aviso("Poné nombre y puerto");
+  await post("/api/agregar", {nombre, puerto}); $("#nNombre").value=""; $("#nPuerto").value=""; refrescar();
+}
+async function toggleSvs() { STATE.config.svs = !STATE.config.svs; await guardarGeneral(); }
+async function toggleDryRun() { STATE.config.dry_run = !STATE.config.dry_run; await guardarGeneral(); }
+async function guardarGeneral() {
+  const cfg = {
+    intervalo_segundos: Math.max(5, +$("#intervalo").value || 30),
+    svs: !!STATE.config.svs,
+    idioma_juego: $("#idiomaSel").value || "auto",
+    dry_run: !!STATE.config.dry_run,
+  };
+  await post("/api/config", cfg);
+  aviso("Configuración general guardada");
+  refrescar();
+}
+
+function vista(v) {
+  $("#v-cuentas").style.display = v === "cuentas" ? "" : "none";
+  $("#v-plantillas").style.display = v === "plantillas" ? "" : "none";
+  $("#tab-cuentas").classList.toggle("act", v === "cuentas");
+  $("#tab-plantillas").classList.toggle("act", v === "plantillas");
+  if (v === "plantillas") cargarCapturaTpl();
+}
+
+// Visual cropper
+let cropBox = null, drag0 = null;
+function llenarSelectTpl() {
+  const sel = $("#pCuenta");
+  if (!sel || sel.options.length) return;
+  sel.innerHTML = STATE.instancias.map(({config: a}) => `<option value="${a.puerto}">${esc(a.nombre)} (:${a.puerto})</option>`).join("");
+}
+function cargarCapturaTpl() {
+  const p = $("#pCuenta").value;
+  if (!p) return;
+  $("#pImg").src = `/api/shot/${p}?t=${Date.now()}`;
+}
+$("#lienzo").addEventListener("pointerdown", e => {
+  const r = $("#pImg").getBoundingClientRect();
+  drag0 = { x: e.clientX - r.left, y: e.clientY - r.top, r };
+});
+window.addEventListener("pointermove", e => {
+  if (!drag0) return;
+  const x2 = Math.max(0, Math.min(drag0.r.width, e.clientX - drag0.r.left));
+  const y2 = Math.max(0, Math.min(drag0.r.height, e.clientY - drag0.r.top));
+  const x = Math.min(drag0.x, x2), y = Math.min(drag0.y, y2);
+  const w = Math.abs(x2 - drag0.x), h = Math.abs(y2 - drag0.y);
+  const sr = $("#selRect");
+  sr.style.display = "block"; sr.style.left = x + "px"; sr.style.top = y + "px"; sr.style.width = w + "px"; sr.style.height = h + "px";
+  const img = $("#pImg");
+  const sx = img.naturalWidth / drag0.r.width, sy = img.naturalHeight / drag0.r.height;
+  cropBox = { x: Math.round(x*sx), y: Math.round(y*sy), w: Math.max(1, Math.round(w*sx)), h: Math.max(1, Math.round(h*sy)) };
+  $("#pGuardar").disabled = false;
+});
+window.addEventListener("pointerup", () => { drag0 = null; });
+async function guardarRecorte() {
+  if (!cropBox) return;
+  const r = await post("/api/recortar", { puerto: +$("#pCuenta").value, nombre: $("#pNombre").value || "btn_custom", ...cropBox });
+  aviso(r.ok ? "✔ Plantilla guardada" : "⚠ " + r.error);
+}
+
+refrescar();
+setInterval(refrescar, 4000);
+</script>
+</body>
+</html>

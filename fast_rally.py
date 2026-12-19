@@ -25,6 +25,7 @@ import screen_fsm
 # Reference coordinates at 1080x1920 (automatically scaled to 540x960 or any frame size)
 RALLY_BUTTON_STRIP_BOX = (740, 200, 1080, 1750)
 WAR_HEADER_BOX = (80, 30, 1000, 260)
+MARCH_SETUP_BOX = (0, 1350, 1080, 1920)
 MARCH_BTN_REF = (810, 1830)
 PRESET_SLOTS_REF = {
     1: (100, 1700),
@@ -43,8 +44,8 @@ class FastRallyConfig:
     device: str = "127.0.0.1:5555"
     max_marches: int = 5
     preset_slot: Optional[int] = 1     # 1..8, or None to use game's default pre-filled preset
-    settle_s: float = 0.65
-    post_march_s: float = 0.45
+    settle_s: float = 0.45
+    post_march_s: float = 0.35
 
 
 def parse_war_buttons(ocr_tokens, frame_wh: tuple[int, int]) -> list[dict]:
@@ -75,6 +76,7 @@ class FastRallyRunner:
         self.read_all = read_all_fn or ocr_read.read_all
         self.is_disconnect = is_disconnect_fn or screen_fsm.is_disconnect
         self.sleep = sleep_fn
+        self._last_city: Optional[tuple] = None
 
     def _cap(self):
         return self.adb.screencap()
@@ -99,6 +101,88 @@ class FastRallyRunner:
         low = i18n_ocr.join_tokens(hdr)
         return i18n_ocr.has_any(low, "alliance_war") or i18n_ocr.has_any(low, "war_sub")
 
+    def ensure_city(self, tries: int = 5) -> bool:
+        """Safely back out of City Buff / menus to the bare City view (never taps Quit/Buy)."""
+        import nav
+        self._last_city = None
+        for _ in range(tries):
+            img = self._cap()
+            if img is None or self.is_disconnect(img):
+                return False
+            wh = scale_ui.frame_size(img)
+            if screen_fsm._match(img, "exit_dialog")[0] >= 0.85:
+                cx, cy = scale_ui.scale_point(nav.EXIT_CANCEL, wh)
+                self._tap(cx, cy, delay=0.6)
+                continue
+            toks = self._ocr(img)
+            if nav.is_city(toks):
+                self._last_city = (img, toks)
+                return True
+            if nav.is_worldmap(toks):
+                gx, gy = scale_ui.scale_point(nav.CITY_GLOBE, wh)
+                self._tap(gx, gy, delay=1.1)
+                continue
+            # Top-left in-game back arrow (safer than Android Back — won't trigger Quit dialog)
+            bx, by = scale_ui.scale_point(nav.BACK_ARROW, wh)
+            self._tap(bx, by, delay=0.8)
+        img = self._cap()
+        if img is None:
+            return False
+        toks = self._ocr(img)
+        if nav.is_city(toks):
+            self._last_city = (img, toks)
+            return True
+        return False
+
+    def open_monster_war(self, tries: int = 3) -> bool:
+        """Navigate from any screen -> City -> Alliance -> Alliance War (gem-safe, 540x960)."""
+        import nav
+        for _ in range(tries):
+            img = self._cap()
+            if img is None or self.is_disconnect(img):
+                return False
+            if self.on_war_screen(img):
+                return True
+            # Single full-frame OCR: check Alliance War button OR already on City
+            toks_now = self._ocr(img)
+            direct_war = i18n_ocr.find_token(toks_now, "alliance_war")
+            if direct_war:
+                self._tap(direct_war[0], direct_war[1], delay=1.1)
+                if self.on_war_screen(self._cap()):
+                    return True
+                continue
+            if nav.is_city(toks_now):
+                city_img, city_toks = img, toks_now
+            else:
+                if not self.ensure_city(tries=4):
+                    continue
+                if self._last_city is not None:
+                    city_img, city_toks = self._last_city
+                else:
+                    city_img = self._cap()
+                    if city_img is None or self.is_disconnect(city_img):
+                        return False
+                    city_toks = self._ocr(city_img)
+            wh = scale_ui.frame_size(city_img)
+            ally = i18n_ocr.find_token(
+                city_toks, "alliance",
+                xmin=scale_ui.scale_x(720, wh),
+                ymin=scale_ui.scale_y(1320, wh),
+            )
+            if not ally:
+                continue
+            self._tap(ally[0], ally[1] - scale_ui.scale_y(10, wh), delay=1.1)
+            img2 = self._cap()
+            if img2 is None or self.is_disconnect(img2):
+                return False
+            war = i18n_ocr.find_token(self._ocr(img2), "alliance_war")
+            if not war:
+                continue
+            self._tap(war[0], war[1], delay=1.1)
+            if self.on_war_screen(self._cap()):
+                return True
+        return False
+
     def read_joinable(self, img) -> list[dict]:
         if img is None:
             return []
@@ -114,14 +198,14 @@ class FastRallyRunner:
         if img is None or self.is_disconnect(img):
             return False
         wh = scale_ui.frame_size(img)
-        toks = self._ocr(img)
+        toks = self._ocr(img, scale_ui.scale_box(MARCH_SETUP_BOX, wh))
         low = i18n_ocr.join_tokens(toks)
         if not (i18n_ocr.has_any(low, "march") or i18n_ocr.has_any(low, "preset")):
             return False
 
         if self.cfg.preset_slot in PRESET_SLOTS_REF:
             px, py = scale_ui.scale_point(PRESET_SLOTS_REF[self.cfg.preset_slot], wh)
-            self._tap(px, py, delay=0.30)
+            self._tap(px, py, delay=0.25)
 
         march_xy = (
             i18n_ocr.find_token(toks, "march", exact=True)

@@ -14,6 +14,8 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -31,6 +33,17 @@ _ADB_CANDIDATES = (
 )
 
 _CACHED_ADB_BIN: Optional[str] = None
+CONNECT_CACHE_TTL_S = 60.0
+_CACHE_LOCK = threading.Lock()
+_CONNECTED_CACHE: dict[str, float] = {}
+_SCREEN_SIZE_CACHE: dict[str, tuple[int, int]] = {}
+_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+
+
+def invalidate_device_cache(device: str) -> None:
+    """Clear cached connection state for a device after an ADB error."""
+    with _CACHE_LOCK:
+        _CONNECTED_CACHE.pop(device, None)
 
 
 def find_adb(env: Optional[dict] = None, which_fn: Callable = shutil.which,
@@ -143,18 +156,55 @@ class AdbClient:
                  runner: Optional[Callable] = None):
         self.device = device
         self.adb_bin = adb_bin or find_adb()
+        self._is_default_runner = runner is None
         self._runner = runner or subprocess.run
 
     def _cmd(self, *args: str) -> list[str]:
         return [self.adb_bin, "-s", self.device, *map(str, args)]
 
+    def _exec(self, cmd: list[str], timeout: float, text: bool):
+        kw = {"capture_output": True, "text": text, "timeout": timeout}
+        if self._is_default_runner and _CREATE_NO_WINDOW:
+            kw["creationflags"] = _CREATE_NO_WINDOW
+        return self._runner(cmd, **kw)
+
     def run(self, *args: str, timeout: float = 10.0, text: bool = False):
-        return self._runner(
-            self._cmd(*args),
-            capture_output=True,
-            text=text,
-            timeout=timeout,
-        )
+        try:
+            res = self._exec(self._cmd(*args), timeout=timeout, text=text)
+        except Exception:
+            if self._is_default_runner:
+                invalidate_device_cache(self.device)
+            raise
+        if self._is_default_runner:
+            rc = getattr(res, "returncode", 0)
+            if rc == 0:
+                with _CACHE_LOCK:
+                    _CONNECTED_CACHE[self.device] = time.monotonic()
+            else:
+                invalidate_device_cache(self.device)
+        return res
+
+    def connect(self, timeout: float = 12.0) -> str:
+        """Connect the ADB daemon to this TCP device (does not pass -s)."""
+        res = self._exec([self.adb_bin, "connect", self.device], timeout=timeout, text=True)
+        out = (res.stdout or "").strip()
+        if self._is_default_runner:
+            low = out.lower()
+            if "connected" in low and "cannot" not in low and "unable" not in low and "failed" not in low:
+                with _CACHE_LOCK:
+                    _CONNECTED_CACHE[self.device] = time.monotonic()
+            else:
+                invalidate_device_cache(self.device)
+        return out
+
+    def ensure_connected(self, timeout: float = 12.0, force: bool = False) -> str:
+        """Connect only if this device is not already in the fresh connection cache."""
+        if not force and self._is_default_runner:
+            with _CACHE_LOCK:
+                ts = _CONNECTED_CACHE.get(self.device)
+            if ts is not None and (time.monotonic() - ts) < CONNECT_CACHE_TTL_S:
+                return f"already connected to {self.device}"
+        return self.connect(timeout=timeout)
 
     def shell(self, *args: str, timeout: float = 10.0) -> str:
         res = self.run("shell", *args, timeout=timeout, text=True)
@@ -187,10 +237,37 @@ class AdbClient:
     def launch_app(self, pkg: str) -> None:
         self.shell("monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
 
-    def screen_size(self) -> Optional[tuple[int, int]]:
+    def screen_size(self, use_cache: bool = True) -> Optional[tuple[int, int]]:
+        if use_cache and self._is_default_runner:
+            with _CACHE_LOCK:
+                cached = _SCREEN_SIZE_CACHE.get(self.device)
+            if cached is not None:
+                return cached
         out = self.shell("wm", "size")
         m = re.search(r"(\d+)x(\d+)", out)
-        return (int(m.group(1)), int(m.group(2))) if m else None
+        sz = (int(m.group(1)), int(m.group(2))) if m else None
+        if sz and self._is_default_runner:
+            with _CACHE_LOCK:
+                _SCREEN_SIZE_CACHE[self.device] = sz
+        return sz
+
+    def probe_status(self, pkg: str) -> tuple[bool, Optional[tuple[int, int]]]:
+        """Batched pidof + cached wm size in a single shell call."""
+        cached_sz = None
+        if self._is_default_runner:
+            with _CACHE_LOCK:
+                cached_sz = _SCREEN_SIZE_CACHE.get(self.device)
+        if cached_sz is not None:
+            return self.pidof(pkg), cached_sz
+        out = self.shell(f"pidof {pkg}; echo __SZ__; wm size")
+        pid_part, _, sz_part = out.partition("__SZ__")
+        evony_up = bool(pid_part.strip())
+        m = re.search(r"(\d+)x(\d+)", sz_part)
+        sz = (int(m.group(1)), int(m.group(2))) if m else None
+        if sz and self._is_default_runner:
+            with _CACHE_LOCK:
+                _SCREEN_SIZE_CACHE[self.device] = sz
+        return evony_up, sz
 
     def screencap_raw(self) -> Optional[np.ndarray]:
         raw = self.exec_out("screencap")

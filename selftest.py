@@ -23,6 +23,7 @@ PY = sys.executable
 # module -> env overrides (run_bot gates its self-test behind a flag)
 PURE = [
     "adb_client", "scale_ui", "i18n_ocr", "multi_account", "fast_rally", "boss_hunter",
+    "live_shield", "live_stamina", "live_gather", "live_dailies",
     "humanize", "notify", "macro_schedule",
     "auto_shield", "daily_collect", "alliance", "base_dev",
     "gather", "rally_join", "monster",

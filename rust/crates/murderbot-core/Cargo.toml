@@ -1,0 +1,14 @@
+[package]
+name = "murderbot-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+murderbot-adb = { path = "../murderbot-adb" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true

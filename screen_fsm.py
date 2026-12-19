@@ -1,10 +1,14 @@
 import os
+import threading
 import time
 
 import cv2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TDIR = os.path.join(HERE, "templates")
+_TPL_LOCK = threading.Lock()
+_TPL_RAW_CACHE = {}
+_TPL_SCALED_CACHE = {}
 
 # Action coordinates (1080x1920 BlueStacks), shared with train_to_1b.
 CAP_CONFIRM = (714, 1134)
@@ -38,12 +42,32 @@ class DisconnectError(Exception):
     """The 'someone login with your account' screen — never auto-tapped."""
 
 
-def _match(img, name):
+def _load_template(name, frame_wh):
+    key = (name, frame_wh)
+    with _TPL_LOCK:
+        cached = _TPL_SCALED_CACHE.get(key)
+        if cached is not None:
+            return cached
+        raw = _TPL_RAW_CACHE.get(name)
+        if raw is None and name not in _TPL_RAW_CACHE:
+            raw = cv2.imread(os.path.join(TDIR, name + ".png"))
+            _TPL_RAW_CACHE[name] = raw
+    if raw is None:
+        return None
     import scale_ui
-    t = cv2.imread(os.path.join(TDIR, name + ".png"))
-    if t is None or img is None:
+    scaled = scale_ui.scale_template(raw, frame_wh)
+    with _TPL_LOCK:
+        _TPL_SCALED_CACHE[key] = scaled
+    return scaled
+
+
+def _match(img, name):
+    if img is None:
         return 0.0, (0, 0)
-    t = scale_ui.scale_template(t, scale_ui.frame_size(img))
+    import scale_ui
+    t = _load_template(name, scale_ui.frame_size(img))
+    if t is None:
+        return 0.0, (0, 0)
     if img.shape[0] < t.shape[0] or img.shape[1] < t.shape[1]:
         return 0.0, (0, 0)
     r = cv2.matchTemplate(img, t, cv2.TM_CCOEFF_NORMED)

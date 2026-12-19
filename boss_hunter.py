@@ -51,6 +51,29 @@ MAP_SWIPES_REF = [
 ]
 
 _LVL_RE = re.compile(r"\b(?:lv\.?|lvl\.?|nv\.?|nivel)\s*(\d{1,2})\b", re.IGNORECASE)
+_COORD_X_RE = re.compile(r"x\s*:\s*0*(\d{1,4})", re.IGNORECASE)
+_COORD_Y_RE = re.compile(r"y\s*:\s*0*(\d{1,4})", re.IGNORECASE)
+
+
+def parse_map_coords(ocr_tokens) -> Optional[tuple[int, int]]:
+    """Extract current world-map center (X, Y) from Evony's 'X:0628 Y:0575' HUD."""
+    text = " ".join(str(t) for t, *_ in (ocr_tokens or []))
+    mx = _COORD_X_RE.search(text)
+    my = _COORD_Y_RE.search(text)
+    if mx and my:
+        return (int(mx.group(1)), int(my.group(1)))
+    return None
+
+
+def within_hive_radius(coords: Optional[tuple[int, int]],
+                       hive_xy: Optional[tuple[int, int]],
+                       max_distance: int) -> bool:
+    """True if map coords are within `max_distance` tiles of the alliance hive."""
+    if hive_xy is None or coords is None or max_distance <= 0:
+        return True
+    dx = coords[0] - hive_xy[0]
+    dy = coords[1] - hive_xy[1]
+    return (dx * dx + dy * dy) ** 0.5 <= max_distance
 
 
 @dataclass
@@ -86,6 +109,9 @@ class BossHuntConfig:
     min_stamina_reserve: int = 100
     max_swipes: int = 8
     settle_s: float = 0.8
+    hive_x: Optional[int] = None       # Alliance hive X coordinate (None = use current keep area)
+    hive_y: Optional[int] = None       # Alliance hive Y coordinate
+    max_distance: int = 50             # Max tile radius from alliance hive (very close to alliance)
 
 
 def parse_map_bosses(ocr_tokens) -> list[DetectedBoss]:
@@ -203,7 +229,16 @@ class BossHunter:
                 break
             if self.is_disconnect(img):
                 return {"bosses_hunted": 0, "disconnected": True}
-            detected = parse_map_bosses(self.read_all(img))
+            toks = self.read_all(img)
+            cur_xy = parse_map_coords(toks)
+            hive_xy = (
+                (self.cfg.hive_x, self.cfg.hive_y)
+                if (self.cfg.hive_x is not None and self.cfg.hive_y is not None)
+                else cur_xy
+            )
+            if not within_hive_radius(cur_xy, hive_xy, self.cfg.max_distance):
+                continue
+            detected = parse_map_bosses(toks)
             pick = select_best_boss(
                 detected, self.cfg.targets,
                 current_stamina=current_stamina,
