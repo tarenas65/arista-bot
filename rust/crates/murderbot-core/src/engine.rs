@@ -78,6 +78,7 @@ pub struct EngineState {
     pub logs: VecDeque<LogEntry>,
     pub started_at: i64,
     pub last_task_ts: HashMap<(String, String), i64>,
+    pub pidof_cache: HashMap<String, (i64, bool)>,
 }
 
 #[derive(Clone)]
@@ -105,6 +106,7 @@ impl BotEngine {
             logs: VecDeque::with_capacity(400),
             started_at: Local::now().timestamp(),
             last_task_ts: HashMap::new(),
+            pidof_cache: HashMap::new(),
         };
 
         // 1) Load persisted Rust store if present
@@ -283,9 +285,23 @@ impl BotEngine {
             anyhow::bail!("instance offline");
         }
 
-        let evony_up = cli.pidof(&acc.evony_pkg).await.unwrap_or(false);
+        let now = Local::now().timestamp();
+        let cached_up = {
+            let st = self.state.read().await;
+            st.pidof_cache
+                .get(id)
+                .and_then(|&(ts, up)| if now - ts < 30 { Some(up) } else { None })
+        };
+        let evony_up = match cached_up {
+            Some(up) => up,
+            None => {
+                let up = cli.pidof(&acc.evony_pkg).await.unwrap_or(false);
+                self.state.write().await.pidof_cache.insert(id.to_string(), (now, up));
+                up
+            }
+        };
         let frame = cli.screencap_raw().await?;
-        let toks = self.ocr.read_raw(&frame, None).await.unwrap_or_default();
+        let toks = self.ocr.read_hud(&frame).await.unwrap_or_default();
         let jpeg = frame.to_jpeg(72)?;
 
         let low = i18n::join_tokens(&toks);
@@ -343,6 +359,7 @@ impl BotEngine {
     }
 
     pub async fn refresh_all_parallel(&self) {
+        let t0 = std::time::Instant::now();
         murderbot_adb::ensure_adb_server();
         let pairs: Vec<(String, String)> = {
             let st = self.state.read().await;
@@ -367,7 +384,8 @@ impl BotEngine {
         for h in handles {
             let _ = h.await;
         }
-        self.log("SISTEMA", "✔ Escaneo paralelo ADB TCP finalizado (9 instancias).").await;
+        let ms = t0.elapsed().as_millis();
+        self.log("SISTEMA", format!("✔ Escaneo paralelo ADB+OCR (9 instancias) en {} ms", ms)).await;
     }
 
     /// Ultra-low-latency hot-path capture + cropped OCR (skips pidof & JPEG encode).
@@ -379,7 +397,7 @@ impl BotEngine {
         Ok((frame, toks))
     }
 
-    async fn navigate_to_alliance_war(&self, acc: &AccountConfig, cli: &AdbClient) -> bool {
+    async fn navigate_to_alliance_war(&self, _acc: &AccountConfig, cli: &AdbClient) -> bool {
         for _ in 0..3 {
             let Ok((frame, toks)) = self.fast_ocr(cli, None).await else { return false };
             let wh = (frame.width, frame.height);
@@ -676,6 +694,7 @@ impl BotEngine {
 
     pub fn spawn_scheduler(self) {
         tokio::spawn(async move {
+            self.ocr.warmup_all().await;
             self.refresh_all_parallel().await;
             let mut last_run: HashMap<String, i64> = HashMap::new();
             loop {

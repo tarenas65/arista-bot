@@ -1,8 +1,9 @@
-//! Zero-disk, binary-piped persistent RapidOCR worker bridge for Rust.
+//! Parallel 3-process binary-piped RapidOCR worker pool for Arista Bot.
 //!
-//! Streams raw RGBA pixels directly from ADB TCP `RawFrame` into `ocr_daemon.py`
-//! over stdin (0 disk writes, 0 JPEG encode/decode), with optional ROI crop `[x1, y1, x2, y2]`
-//! and automatic frame-hash caching.
+//! Runs 3 independent persistent `ocr_daemon.py` processes in parallel (zero Python GIL
+//! contention, zero single-Mutex queue bottleneck, zero disk I/O), with:
+//!   - `read_hud(&frame)` -> fast stitched top+bottom status/shield scan (~150ms)
+//!   - `read_raw(&frame, box_xy)` -> explicit ROI or full-frame scan
 
 use crate::i18n::OcrToken;
 use anyhow::{anyhow, Context, Result};
@@ -10,12 +11,15 @@ use murderbot_adb::RawFrame;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Stdio;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::Mutex;
 
-const MAGIC: u32 = 0x4F43_5231; // "OCR1"
+const MAGIC_FULL: u32 = 0x4F43_5231; // "OCR1"
+const MAGIC_HUD: u32 = 0x4F43_5232;  // "OCR2"
+const POOL_SIZE: usize = 3;
 
 struct WorkerProc {
     _child: Child,
@@ -27,15 +31,36 @@ struct WorkerProc {
 pub struct OcrWorker {
     python_bin: PathBuf,
     script_path: PathBuf,
-    inner: Arc<Mutex<Option<WorkerProc>>>,
+    slots: Arc<Vec<Mutex<Option<WorkerProc>>>>,
+    rr: Arc<AtomicUsize>,
 }
 
 impl OcrWorker {
     pub fn new(python_bin: PathBuf, script_path: PathBuf, _temp_dir: PathBuf) -> Self {
+        let mut slots = Vec::with_capacity(POOL_SIZE);
+        for _ in 0..POOL_SIZE {
+            slots.push(Mutex::new(None));
+        }
         Self {
             python_bin,
             script_path,
-            inner: Arc::new(Mutex::new(None)),
+            slots: Arc::new(slots),
+            rr: Arc::new(AtomicUsize::new(0)),
+        }
+    }
+
+    /// Pre-warm all 3 OCR processes in parallel at startup so the first scan is instant.
+    pub async fn warmup_all(&self) {
+        let mut futs = Vec::new();
+        for idx in 0..self.slots.len() {
+            let me = self.clone();
+            futs.push(tokio::spawn(async move {
+                let mut g = me.slots[idx].lock().await;
+                let _ = me.ensure_started(&mut g).await;
+            }));
+        }
+        for f in futs {
+            let _ = f.await;
         }
     }
 
@@ -73,16 +98,36 @@ impl OcrWorker {
         Ok(())
     }
 
-    /// Run RapidOCR directly on an in-memory `RawFrame` (zero disk I/O, zero JPEG).
-    /// Pass `box_xy = Some([x1, y1, x2, y2])` for 3-5x faster cropped ROI OCR.
+    /// Fast stitched top+bottom HUD/shield/status OCR (~2x faster than full frame).
+    pub async fn read_hud(&self, frame: &RawFrame) -> Result<Vec<OcrToken>> {
+        self.send_frame(MAGIC_HUD, frame, [0, 0, 0, 0]).await
+    }
+
+    /// Full-frame or cropped `[x1, y1, x2, y2]` OCR directly on an in-memory `RawFrame`.
     pub async fn read_raw(&self, frame: &RawFrame, box_xy: Option<[i32; 4]>) -> Result<Vec<OcrToken>> {
-        let mut guard = self.inner.lock().await;
+        self.send_frame(MAGIC_FULL, frame, box_xy.unwrap_or([0, 0, 0, 0])).await
+    }
+
+    async fn send_frame(&self, magic: u32, frame: &RawFrame, box_xy: [i32; 4]) -> Result<Vec<OcrToken>> {
+        // Pick the first free slot without blocking if possible, else round-robin
+        let slot_idx = {
+            let mut picked = None;
+            for i in 0..self.slots.len() {
+                if self.slots[i].try_lock().is_ok() {
+                    picked = Some(i);
+                    break;
+                }
+            }
+            picked.unwrap_or_else(|| self.rr.fetch_add(1, Ordering::Relaxed) % self.slots.len())
+        };
+
+        let mut guard = self.slots[slot_idx].lock().await;
         self.ensure_started(&mut guard).await?;
         let proc = guard.as_mut().unwrap();
 
-        let [x1, y1, x2, y2] = box_xy.unwrap_or([0, 0, 0, 0]);
+        let [x1, y1, x2, y2] = box_xy;
         let mut hdr = [0u8; 28];
-        hdr[0..4].copy_from_slice(&MAGIC.to_le_bytes());
+        hdr[0..4].copy_from_slice(&magic.to_le_bytes());
         hdr[4..8].copy_from_slice(&frame.width.to_le_bytes());
         hdr[8..12].copy_from_slice(&frame.height.to_le_bytes());
         hdr[12..16].copy_from_slice(&x1.to_le_bytes());
