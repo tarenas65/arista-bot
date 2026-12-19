@@ -44,10 +44,14 @@ def read_exact(stream, n: int) -> bytes | None:
 
 
 def main() -> int:
+    import onnxruntime as ort
+    use_dml = "DmlExecutionProvider" in ort.get_available_providers()
     engine = RapidOCR(
         use_angle_cls=False,
         det_limit_side_len=320,
         rec_batch_num=16,
+        det_use_dml=use_dml,
+        rec_use_dml=use_dml,
         intra_op_num_threads=2,
         inter_op_num_threads=1,
     )
@@ -56,7 +60,7 @@ def main() -> int:
 
     cache: OrderedDict[bytes, list] = OrderedDict()
     stdin_bin = sys.stdin.buffer
-    print(json.dumps({"ready": True}), flush=True)
+    print(json.dumps({"ready": True, "gpu_dml": use_dml}), flush=True)
 
     while True:
         hdr = read_exact(stdin_bin, HEADER_SIZE)

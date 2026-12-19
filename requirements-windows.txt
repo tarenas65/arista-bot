@@ -4,5 +4,5 @@ opencv-python>=4.9,<6
 numpy>=1.26,<3
 pillow>=10.0
 rapidocr-onnxruntime>=1.4
-onnxruntime>=1.18
+onnxruntime-directml>=1.18
 pytest>=8.0
