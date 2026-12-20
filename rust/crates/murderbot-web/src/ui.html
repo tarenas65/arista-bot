@@ -201,13 +201,36 @@
   table.ant-table td { padding: 10px 12px; border-bottom: 1px solid var(--ant-border-sec); vertical-align: middle; }
   table.ant-table tr:hover td { background: rgba(255,255,255,0.02); }
 
-  /* Ant Inputs & Selects */
+  /* Ant Inputs, Custom Dropdowns & Toggle Switches */
   input[type=number], input[type=text], select {
-    height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--ant-border);
+    height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--ant-border);
     background: var(--ant-bg-layout); color: var(--ant-text); font-family: inherit; font-size: 12px;
+    transition: border-color .15s, box-shadow .15s, background .15s;
   }
-  input:focus, select:focus { outline: none; border-color: var(--ant-primary); box-shadow: 0 0 0 2px rgba(22,119,255,0.2); }
+  select {
+    appearance: none; -webkit-appearance: none; cursor: pointer;
+    padding-right: 26px; min-width: 92px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa0a6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center;
+  }
+  select option { background: #1b1b21; color: rgba(255,255,255,0.9); }
+  select:hover, input:hover { border-color: #4b4b5c; }
+  input:focus, select:focus { outline: none; border-color: var(--ant-primary); box-shadow: 0 0 0 2px rgba(22,119,255,0.22); }
   input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--ant-primary); cursor: pointer; }
+
+  .ant-switch {
+    position: relative; display: inline-block; width: 38px; height: 20px; border-radius: 99px;
+    background: #3a3a48; cursor: pointer; transition: background .18s; vertical-align: middle; border: 0; padding: 0;
+  }
+  .ant-switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+    border-radius: 50%; background: #fff; transition: transform .18s; box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  }
+  .ant-switch.on { background: var(--ant-primary); }
+  .ant-switch.on::after { transform: translateX(18px); }
+  .ant-switch.green.on { background: var(--ant-success); }
+
+  .field-grp { display: inline-flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--ant-text-sec); font-weight: 500; }
 
   /* Ant Progress Bar */
   .ant-prog { height: 6px; background: var(--ant-bg-layout); border-radius: 99px; overflow: hidden; margin-top: 4px; }
@@ -327,15 +350,24 @@
               <div class="ant-card-head"><span>Configuración General</span></div>
               <div class="ant-card-body">
                 <div class="flex-row" style="margin-bottom:8px">
-                  <span>Ciclo cada</span>
-                  <input type="number" id="intervalo" min="5" max="300" style="width:68px">
-                  <span>seg</span>
-                  <select id="idiomaSel" onchange="guardarGeneral()">
-                    <option value="auto">🌐 Auto (ES/EN)</option>
-                    <option value="es">🇪🇸 Español</option>
-                    <option value="en">🇬🇧 English</option>
-                  </select>
-                  <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="guardarGeneral()">Guardar</button>
+                  <span class="field-grp">Ciclo
+                    <select id="intervalo" onchange="guardarGeneral()">
+                      <option value="10">Cada 10 seg</option>
+                      <option value="15">Cada 15 seg</option>
+                      <option value="20">Cada 20 seg</option>
+                      <option value="30">Cada 30 seg</option>
+                      <option value="45">Cada 45 seg</option>
+                      <option value="60">Cada 60 seg</option>
+                      <option value="120">Cada 2 min</option>
+                    </select>
+                  </span>
+                  <span class="field-grp">Idioma OCR
+                    <select id="idiomaSel" onchange="guardarGeneral()">
+                      <option value="auto">🌐 Auto (ES/EN)</option>
+                      <option value="es">🇪🇸 Español</option>
+                      <option value="en">🇬🇧 English</option>
+                    </select>
+                  </span>
                 </div>
                 <div style="font-size:12px;color:var(--ant-text-sec)">En <b>Modo SvS</b> se bloquea la recolección automáticamente para proteger tus tropas fuera de ciudad.</div>
               </div>
@@ -381,13 +413,34 @@
           <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="aplicarGranjas()">Aplicar plantilla a todas las Granjas</button>
         </div>
         <div class="ant-card-body" style="border-bottom:1px solid var(--ant-border-sec);background:var(--ant-bg-sider)">
-          <div class="flex-row">
-            <strong>Plantilla rápida granjas:</strong>
-            <label>Preset <input type="number" id="tplPreset" value="1" min="1" max="8" style="width:56px"></label>
-            <label>Por vuelta <input type="number" id="tplMax" value="10" min="1" max="15" style="width:60px"></label>
-            <label>Reserva <input type="number" id="tplRes" value="0" min="0" max="4" style="width:56px"></label>
-            <label>Tropa T1 <select id="tplT1"><option>Caballo 1</option><option>Arquero 1</option><option>Terrestre 1</option></select></label>
-            <label><input type="checkbox" id="tplSolo" checked> Solo Jefes</label>
+          <div class="flex-row" style="align-items:flex-end;gap:14px">
+            <span class="field-grp">Preset Granjas
+              <select id="tplPreset">
+                <option value="1">Preset 1 (I)</option><option value="2">Preset 2 (II)</option>
+                <option value="3">Preset 3 (III)</option><option value="4">Preset 4 (IV)</option>
+                <option value="5">Preset 5 (V)</option><option value="6">Preset 6 (VI)</option>
+                <option value="7">Preset 7 (VII)</option><option value="8">Preset 8 (VIII)</option>
+              </select>
+            </span>
+            <span class="field-grp">Marchas / vuelta
+              <select id="tplMax">
+                <option value="1">1 marcha</option><option value="2">2 marchas</option><option value="3">3 marchas</option>
+                <option value="4">4 marchas</option><option value="5">5 marchas</option><option value="6">6 marchas</option>
+                <option value="8">8 marchas</option><option value="10" selected>10 marchas</option><option value="15">15 marchas</option>
+              </select>
+            </span>
+            <span class="field-grp">Reserva libre
+              <select id="tplRes">
+                <option value="0" selected>0 (Sin reserva)</option><option value="1">1 marcha</option>
+                <option value="2">2 marchas</option><option value="3">3 marchas</option><option value="4">4 marchas</option>
+              </select>
+            </span>
+            <span class="field-grp">Tropa T1
+              <select id="tplT1"><option>Caballo 1</option><option>Arquero 1</option><option>Terrestre 1</option></select>
+            </span>
+            <label style="display:inline-flex;align-items:center;gap:6px;height:30px;font-size:12px;cursor:pointer">
+              <input type="checkbox" id="tplSolo" checked> Solo Jefes
+            </label>
           </div>
         </div>
         <div class="ant-table-wrap">
@@ -639,54 +692,76 @@ function renderEmpire(insts) {
   }).join("");
 }
 
+const PRESET_OPTS = [[1,"Preset 1 (I)"],[2,"Preset 2 (II)"],[3,"Preset 3 (III)"],[4,"Preset 4 (IV)"],[5,"Preset 5 (V)"],[6,"Preset 6 (VI)"],[7,"Preset 7 (VII)"],[8,"Preset 8 (VIII)"]];
+const MARCH_OPTS = [[1,"1 marcha"],[2,"2 marchas"],[3,"3 marchas"],[4,"4 marchas"],[5,"5 marchas"],[6,"6 marchas"],[8,"8 marchas"],[10,"10 marchas"],[12,"12 marchas"],[15,"15 marchas"]];
+const RES_OPTS = [[0,"0 (Ninguna)"],[1,"1 libre"],[2,"2 libres"],[3,"3 libres"],[4,"4 libres"]];
+const RADIUS_OPTS = [[15,"15 tiles (Muy cerca)"],[30,"30 tiles"],[50,"50 tiles (Cerca)"],[80,"80 tiles"],[120,"120 tiles"],[200,"200 tiles"],[300,"300 tiles (Todo)"]];
+const STAM_RES_OPTS = [[0,"0 (Sin reserva)"],[100,"100 estam."],[200,"200 estam."],[500,"500 estam."],[1000,"1,000 estam."],[2000,"2,000 estam."],[3000,"3,000 estam."],[5000,"5,000 estam."]];
+const SHIELD_H_OPTS = [[1,"< 1 hora"],[2,"< 2 horas"],[3,"< 3 horas"],[4,"< 4 horas"],[6,"< 6 horas"],[12,"< 12 horas"]];
+const STAM_PCT_OPTS = [[10,"< 10%"],[20,"< 20%"],[30,"< 30%"],[40,"< 40%"],[50,"< 50%"],[60,"< 60%"],[80,"< 80%"]];
+
+function optsHtml(list, cur) {
+  const has = list.some(([v]) => String(v) === String(cur));
+  const extra = has ? "" : `<option value="${esc(cur)}" selected>${esc(cur)}</option>`;
+  return extra + list.map(([v, lbl]) => `<option value="${v}" ${String(v)===String(cur)?"selected":""}>${lbl}</option>`).join("");
+}
+function swBtn(on, onclick, green=false) {
+  return `<button type="button" class="ant-switch ${green?"green":""} ${on?"on":""}" onclick="${onclick}" aria-pressed="${on}"></button>`;
+}
+
 function renderRallies(insts) {
   $("#rallyTable").innerHTML = insts.map(({config: a, runtime: r}) => `<tr>
-    <td><strong>${esc(a.nombre)}</strong></td>
+    <td><strong>${esc(a.nombre)}</strong><div style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto}</div></td>
     <td><select onchange="cambiarRol('${a.id}', this.value)">${Object.entries(ROLE_LABELS).map(([k,v])=>`<option value="${k}" ${a.rol===k?"selected":""}>${v}</option>`).join("")}</select></td>
-    <td><input type="checkbox" ${a.tareas.rally.activa?"checked":""} onchange="patchTask('${a.id}','rally',{activa:this.checked})"></td>
-    <td><input type="number" min="1" max="8" value="${a.tareas.rally.preset}" style="width:56px" onchange="patchTask('${a.id}','rally',{preset:+this.value})"></td>
-    <td><input type="number" min="1" max="15" value="${a.tareas.rally.por_vuelta}" style="width:60px" onchange="patchTask('${a.id}','rally',{por_vuelta:+this.value})"></td>
-    <td><input type="number" min="0" max="4" value="${a.tareas.rally.reserva_marchas}" style="width:56px" onchange="patchTask('${a.id}','rally',{reserva_marchas:+this.value})"></td>
+    <td>${swBtn(a.tareas.rally.activa, `patchTask('${a.id}','rally',{activa:${!a.tareas.rally.activa}})`, true)}</td>
+    <td><select onchange="patchTask('${a.id}','rally',{preset:+this.value})">${optsHtml(PRESET_OPTS, a.tareas.rally.preset)}</select></td>
+    <td><select onchange="patchTask('${a.id}','rally',{por_vuelta:+this.value})">${optsHtml(MARCH_OPTS, a.tareas.rally.por_vuelta)}</select></td>
+    <td><select onchange="patchTask('${a.id}','rally',{reserva_marchas:+this.value})">${optsHtml(RES_OPTS, a.tareas.rally.reserva_marchas)}</select></td>
     <td><select onchange="patchTask('${a.id}','rally',{tropa_t1:this.value})">${["Caballo 1","Arquero 1","Terrestre 1"].map(v=>`<option ${a.tareas.rally.tropa_t1===v?"selected":""}>${v}</option>`).join("")}</select></td>
-    <td><input type="checkbox" ${a.tareas.rally.solo_jefes?"checked":""} onchange="patchTask('${a.id}','rally',{solo_jefes:this.checked})"></td>
-    <td><strong>${r.rallies_hoy||0}</strong> / ${r.rallies_total||0}</td>
+    <td>${swBtn(a.tareas.rally.solo_jefes, `patchTask('${a.id}','rally',{solo_jefes:${!a.tareas.rally.solo_jefes}})`)}</td>
+    <td><span class="ant-tag ant-tag-blue"><strong>${r.rallies_hoy||0}</strong> / ${r.rallies_total||0}</span></td>
   </tr>`).join("");
 }
 
 function renderBosses(insts) {
   $("#bossTable").innerHTML = insts.map(({config: a, runtime: r}) => `<tr>
-    <td><strong>${esc(a.nombre)}</strong></td>
+    <td><strong>${esc(a.nombre)}</strong><div style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto}</div></td>
     <td><span class="ant-tag ant-tag-purple">${ROLE_LABELS[a.rol] || a.rol}</span></td>
-    <td><input type="checkbox" ${a.tareas.boss_hunt.activa?"checked":""} onchange="patchTask('${a.id}','boss_hunt',{activa:this.checked})"></td>
+    <td>${swBtn(a.tareas.boss_hunt.activa, `patchTask('${a.id}','boss_hunt',{activa:${!a.tareas.boss_hunt.activa}})`, true)}</td>
     <td><select onchange="patchTask('${a.id}','boss_hunt',{modo:this.value})">
       <option value="rally" ${a.tareas.boss_hunt.modo==='rally'?'selected':''}>Crear Rally</option>
       <option value="solo" ${a.tareas.boss_hunt.modo==='solo'?'selected':''}>Solo</option>
     </select></td>
-    <td><select onchange="patchTask('${a.id}','boss_hunt',{rally_minutos:+this.value})">${[5,10,30,60].map(m=>`<option value="${m}" ${a.tareas.boss_hunt.rally_minutos===m?'selected':''}>${m}m</option>`).join("")}</select></td>
-    <td><input type="number" min="1" max="8" value="${a.tareas.boss_hunt.preset}" style="width:54px" onchange="patchTask('${a.id}','boss_hunt',{preset:+this.value})"></td>
-    <td><input type="number" min="5" max="300" value="${a.tareas.boss_hunt.radio_alianza}" style="width:66px" onchange="patchTask('${a.id}','boss_hunt',{radio_alianza:+this.value})"></td>
-    <td>
+    <td><select onchange="patchTask('${a.id}','boss_hunt',{rally_minutos:+this.value})">${[5,10,30,60].map(m=>`<option value="${m}" ${a.tareas.boss_hunt.rally_minutos===m?'selected':''}>${m} min</option>`).join("")}</select></td>
+    <td><select onchange="patchTask('${a.id}','boss_hunt',{preset:+this.value})">${optsHtml(PRESET_OPTS, a.tareas.boss_hunt.preset)}</select></td>
+    <td><select onchange="patchTask('${a.id}','boss_hunt',{radio_alianza:+this.value})">${optsHtml(RADIUS_OPTS, a.tareas.boss_hunt.radio_alianza)}</select></td>
+    <td style="white-space:nowrap">
       <input type="number" placeholder="X" value="${a.tareas.boss_hunt.hive_x ?? ''}" style="width:58px" onchange="patchTask('${a.id}','boss_hunt',{hive_x:this.value===''?null:+this.value})">
       <input type="number" placeholder="Y" value="${a.tareas.boss_hunt.hive_y ?? ''}" style="width:58px" onchange="patchTask('${a.id}','boss_hunt',{hive_y:this.value===''?null:+this.value})">
     </td>
-    <td><input type="number" value="${a.tareas.boss_hunt.reserva_estamina}" style="width:72px" onchange="patchTask('${a.id}','boss_hunt',{reserva_estamina:+this.value})"></td>
-    <td><strong>${r.jefes_hoy||0}</strong></td>
+    <td><select onchange="patchTask('${a.id}','boss_hunt',{reserva_estamina:+this.value})">${optsHtml(STAM_RES_OPTS, a.tareas.boss_hunt.reserva_estamina)}</select></td>
+    <td><span class="ant-tag ant-tag-purple"><strong>${r.jefes_hoy||0}</strong></span></td>
   </tr>`).join("");
 }
 
 function renderDefense(insts) {
   const svs = STATE.config.svs;
   $("#defenseTable").innerHTML = insts.map(({config: a, runtime: r}) => `<tr>
-    <td><strong>${esc(a.nombre)}</strong></td>
+    <td><strong>${esc(a.nombre)}</strong><div style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto}</div></td>
     <td>${shieldTag(r)}</td>
-    <td><input type="checkbox" ${a.tareas.escudo.activa?"checked":""} onchange="patchTask('${a.id}','escudo',{activa:this.checked})"></td>
-    <td><select onchange="patchTask('${a.id}','escudo',{tipo:this.value})">${["8h","24h","3d","7d"].map(v=>`<option ${a.tareas.escudo.tipo===v?"selected":""}>${v}</option>`).join("")}</select></td>
-    <td><input type="number" step="0.5" value="${a.tareas.escudo.horas_antes}" style="width:64px" onchange="patchTask('${a.id}','escudo',{horas_antes:+this.value})"></td>
-    <td><input type="checkbox" ${a.tareas.recolectar.activa?"checked":""} onchange="patchTask('${a.id}','recolectar',{activa:this.checked})"> ${svs ? '<span class="ant-tag ant-tag-gold">SvS</span>' : ''}</td>
-    <td><input type="number" min="1" max="100" value="${a.tareas.estamina.minimo_pct}" style="width:60px" onchange="patchTask('${a.id}','estamina',{minimo_pct:+this.value})"></td>
-    <td><input type="checkbox" ${a.tareas.ayuda.activa?"checked":""} onchange="patchTask('${a.id}','ayuda',{activa:this.checked})"></td>
-    <td><input type="checkbox" ${a.tareas.diarias.activa?"checked":""} onchange="patchTask('${a.id}','diarias',{activa:this.checked})"></td>
-    <td><input type="checkbox" ${a.tareas.entrenar.activa?"checked":""} onchange="patchTask('${a.id}','entrenar',{activa:this.checked})"></td>
+    <td>${swBtn(a.tareas.escudo.activa, `patchTask('${a.id}','escudo',{activa:${!a.tareas.escudo.activa}})`, true)}</td>
+    <td><select onchange="patchTask('${a.id}','escudo',{tipo:this.value})">
+      <option value="8h" ${a.tareas.escudo.tipo==='8h'?'selected':''}>8h (Objeto)</option>
+      <option value="24h" ${a.tareas.escudo.tipo==='24h'?'selected':''}>24h (Objeto)</option>
+      <option value="3d" ${a.tareas.escudo.tipo==='3d'?'selected':''}>3 días (💎)</option>
+      <option value="7d" ${a.tareas.escudo.tipo==='7d'?'selected':''}>7 días (💎)</option>
+    </select></td>
+    <td><select onchange="patchTask('${a.id}','escudo',{horas_antes:+this.value})">${optsHtml(SHIELD_H_OPTS, a.tareas.escudo.horas_antes)}</select></td>
+    <td>${swBtn(a.tareas.recolectar.activa, `patchTask('${a.id}','recolectar',{activa:${!a.tareas.recolectar.activa}})`)} ${svs ? '<span class="ant-tag ant-tag-gold" style="margin-left:4px">SvS</span>' : ''}</td>
+    <td><select onchange="patchTask('${a.id}','estamina',{minimo_pct:+this.value})">${optsHtml(STAM_PCT_OPTS, a.tareas.estamina.minimo_pct)}</select></td>
+    <td>${swBtn(a.tareas.ayuda.activa, `patchTask('${a.id}','ayuda',{activa:${!a.tareas.ayuda.activa}})`)}</td>
+    <td>${swBtn(a.tareas.diarias.activa, `patchTask('${a.id}','diarias',{activa:${!a.tareas.diarias.activa}})`)}</td>
+    <td>${swBtn(a.tareas.entrenar.activa, `patchTask('${a.id}','entrenar',{activa:${!a.tareas.entrenar.activa}})`)}</td>
   </tr>`).join("");
 }
 
@@ -706,23 +781,24 @@ function renderEditor() {
     </div>${t.meta_caballos ? `<div class="ant-alert ant-alert-info" style="margin-top:8px">🪵 Madera: <b>${(r/1e9).toFixed(2)}B</b> · 🌾 Comida: <b>${(r/1e9).toFixed(2)}B</b> · 📦 Tandas: <b>${tandas.toLocaleString()}</b></div>` : ""}`;
   } else if (tabKey === "boss_hunt") {
     body += `<div class="flex-row">
-      <label>Modo <select onchange="draft.boss_hunt.modo=this.value"><option value="rally" ${t.modo==='rally'?'selected':''}>Crear Rally</option><option value="solo" ${t.modo==='solo'?'selected':''}>Solo</option></select></label>
-      <label>Timer <select onchange="draft.boss_hunt.rally_minutos=+this.value">${[5,10,30,60].map(m=>`<option value="${m}" ${t.rally_minutos===m?'selected':''}>${m}m</option>`).join("")}</select></label>
-      <label>Radio Alianza <input type="number" value="${t.radio_alianza}" style="width:68px" onchange="draft.boss_hunt.radio_alianza=+this.value"></label>
-      <label>Hive X <input type="number" value="${t.hive_x ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_x=this.value===''?null:+this.value"></label>
-      <label>Hive Y <input type="number" value="${t.hive_y ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_y=this.value===''?null:+this.value"></label>
+      <span class="field-grp">Modo<select onchange="draft.boss_hunt.modo=this.value"><option value="rally" ${t.modo==='rally'?'selected':''}>Crear Rally</option><option value="solo" ${t.modo==='solo'?'selected':''}>Solo</option></select></span>
+      <span class="field-grp">Timer<select onchange="draft.boss_hunt.rally_minutos=+this.value">${[5,10,30,60].map(m=>`<option value="${m}" ${t.rally_minutos===m?'selected':''}>${m} min</option>`).join("")}</select></span>
+      <span class="field-grp">Preset<select onchange="draft.boss_hunt.preset=+this.value">${optsHtml(PRESET_OPTS, t.preset)}</select></span>
+      <span class="field-grp">Radio Alianza<select onchange="draft.boss_hunt.radio_alianza=+this.value">${optsHtml(RADIUS_OPTS, t.radio_alianza)}</select></span>
+      <span class="field-grp">Hive X<input type="number" value="${t.hive_x ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_x=this.value===''?null:+this.value"></span>
+      <span class="field-grp">Hive Y<input type="number" value="${t.hive_y ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_y=this.value===''?null:+this.value"></span>
     </div>`;
   } else if (tabKey === "escudo") {
     body += `<div class="flex-row">
-      <label>Tipo <select onchange="draft.escudo.tipo=this.value">${["8h","24h","3d","7d"].map(v=>`<option ${t.tipo===v?'selected':''}>${v}</option>`).join("")}</select></label>
-      <label>Renovar (&lt;h) <input type="number" step="0.5" value="${t.horas_antes}" style="width:68px" onchange="draft.escudo.horas_antes=+this.value"></label>
-      <label>Tope gemas <input type="number" step="2500" value="${t.max_gemas}" style="width:90px" onchange="draft.escudo.max_gemas=+this.value"></label>
+      <span class="field-grp">Tipo<select onchange="draft.escudo.tipo=this.value"><option value="8h" ${t.tipo==='8h'?'selected':''}>8h (Objeto)</option><option value="24h" ${t.tipo==='24h'?'selected':''}>24h (Objeto)</option><option value="3d" ${t.tipo==='3d'?'selected':''}>3 días (💎)</option><option value="7d" ${t.tipo==='7d'?'selected':''}>7 días (💎)</option></select></span>
+      <span class="field-grp">Renovar<select onchange="draft.escudo.horas_antes=+this.value">${optsHtml(SHIELD_H_OPTS, t.horas_antes)}</select></span>
+      <span class="field-grp">Tope gemas<input type="number" step="2500" value="${t.max_gemas}" style="width:90px" onchange="draft.escudo.max_gemas=+this.value"></span>
     </div>`;
   } else if (tabKey === "rally") {
     body += `<div class="flex-row">
-      <label>Preset <input type="number" min="1" max="8" value="${t.preset}" style="width:60px" onchange="draft.rally.preset=+this.value"></label>
-      <label>Por vuelta <input type="number" min="1" max="15" value="${t.por_vuelta}" style="width:60px" onchange="draft.rally.por_vuelta=+this.value"></label>
-      <label>Reserva <input type="number" min="0" max="4" value="${t.reserva_marchas}" style="width:60px" onchange="draft.rally.reserva_marchas=+this.value"></label>
+      <span class="field-grp">Preset<select onchange="draft.rally.preset=+this.value">${optsHtml(PRESET_OPTS, t.preset)}</select></span>
+      <span class="field-grp">Por vuelta<select onchange="draft.rally.por_vuelta=+this.value">${optsHtml(MARCH_OPTS, t.por_vuelta)}</select></span>
+      <span class="field-grp">Reserva<select onchange="draft.rally.reserva_marchas=+this.value">${optsHtml(RES_OPTS, t.reserva_marchas)}</select></span>
     </div>`;
   } else {
     body += `<div style="font-size:12px;color:var(--ant-text-sec)">Configuración activa en pestaña correspondiente.</div>`;
