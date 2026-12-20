@@ -245,15 +245,51 @@ impl BotEngine {
         }
     }
 
+    pub fn error_log_path(&self) -> PathBuf {
+        self.store_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("arista-errors.log")
+    }
+
+    fn is_error_or_warn(msg: &str) -> bool {
+        if msg.contains('❌') || msg.contains('⚠') {
+            return true;
+        }
+        let low = msg.to_lowercase();
+        low.contains("error")
+            || low.contains("fail")
+            || low.contains("panic")
+            || low.contains("timeout")
+            || low.contains("desconect")
+            || low.contains("no se pudo")
+    }
+
     pub async fn log(&self, cuenta: &str, msg: impl Into<String>) {
-        let mut st = self.state.write().await;
-        st.logs.push_front(LogEntry {
-            hora: Local::now().format("%H:%M:%S").to_string(),
-            cuenta: cuenta.to_string(),
-            msg: msg.into(),
-        });
-        while st.logs.len() > 300 {
-            st.logs.pop_back();
+        let msg = msg.into();
+        let now = Local::now();
+        {
+            let mut st = self.state.write().await;
+            st.logs.push_front(LogEntry {
+                hora: now.format("%H:%M:%S").to_string(),
+                cuenta: cuenta.to_string(),
+                msg: msg.clone(),
+            });
+            while st.logs.len() > 300 {
+                st.logs.pop_back();
+            }
+        }
+        if Self::is_error_or_warn(&msg) {
+            let line = format!("[{}] [{}] {}\n", now.format("%Y-%m-%d %H:%M:%S"), cuenta, msg);
+            if let Ok(mut f) = tokio::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(self.error_log_path())
+                .await
+            {
+                use tokio::io::AsyncWriteExt;
+                let _ = f.write_all(line.as_bytes()).await;
+            }
         }
     }
 
@@ -306,8 +342,24 @@ impl BotEngine {
                 up
             }
         };
-        let frame = cli.screencap_raw().await?;
-        let toks = self.ocr.read_hud(&frame).await.unwrap_or_default();
+        let frame = match cli.screencap_raw().await {
+            Ok(f) => f,
+            Err(e) => {
+                self.log(&acc.nombre, format!("❌ Error captura ADB: {}", e)).await;
+                let mut st = self.state.write().await;
+                if let Some(rt) = st.runtime.get_mut(id) {
+                    rt.last_action = format!("Error ADB: {}", e);
+                }
+                return Err(e);
+            }
+        };
+        let toks = match self.ocr.read_hud(&frame).await {
+            Ok(t) => t,
+            Err(e) => {
+                self.log(&acc.nombre, format!("❌ Error OCR HUD: {}", e)).await;
+                Vec::new()
+            }
+        };
         let jpeg = frame.to_jpeg(72)?;
 
         let low = i18n::join_tokens(&toks);
@@ -401,7 +453,13 @@ impl BotEngine {
         let frame = cli.screencap_raw().await?;
         let wh = (frame.width, frame.height);
         let box_xy = box_ref.map(|b| scale_ui::scale_box(b, wh));
-        let toks = self.ocr.read_raw(&frame, box_xy).await.unwrap_or_default();
+        let toks = match self.ocr.read_raw(&frame, box_xy).await {
+            Ok(t) => t,
+            Err(e) => {
+                self.log("OCR", format!("❌ Error OCR rápido ({}): {}", cli.device, e)).await;
+                Vec::new()
+            }
+        };
         Ok((frame, toks))
     }
 
@@ -818,7 +876,14 @@ impl BotEngine {
 
     pub fn spawn_scheduler(self) {
         tokio::spawn(async move {
-            self.ocr.warmup_all().await;
+            let ocr_errs = self.ocr.warmup_all().await;
+            if ocr_errs.is_empty() {
+                self.log("SISTEMA", "✔ Motor OCR listo (3 workers en paralelo)").await;
+            } else {
+                for err in ocr_errs {
+                    self.log("SISTEMA", format!("❌ Error iniciando OCR ({})", err)).await;
+                }
+            }
             self.refresh_all_parallel().await;
             let mut last_run: HashMap<String, i64> = HashMap::new();
             loop {

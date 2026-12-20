@@ -1,8 +1,6 @@
-# Windows-compatible dependencies for murder-bot (Python 3.12+)
-# Excludes macOS Apple Silicon packages (mlx, mlx-vlm) and Linux/Postgres web stack.
+# Windows-compatible GPU OCR dependencies for Arista Bot (Python 3.12+)
 opencv-python>=4.9,<6
 numpy>=1.26,<3
 pillow>=10.0
 rapidocr-onnxruntime>=1.4
 onnxruntime-directml>=1.18
-pytest>=8.0

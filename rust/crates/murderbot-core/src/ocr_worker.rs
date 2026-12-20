@@ -49,19 +49,23 @@ impl OcrWorker {
         }
     }
 
-    /// Pre-warm all 3 OCR processes in parallel at startup so the first scan is instant.
-    pub async fn warmup_all(&self) {
+    /// Pre-warm all 3 OCR processes in parallel at startup; returns any startup error messages.
+    pub async fn warmup_all(&self) -> Vec<String> {
         let mut futs = Vec::new();
         for idx in 0..self.slots.len() {
             let me = self.clone();
             futs.push(tokio::spawn(async move {
                 let mut g = me.slots[idx].lock().await;
-                let _ = me.ensure_started(&mut g).await;
+                me.ensure_started(&mut g).await.err().map(|e| format!("worker #{}: {}", idx + 1, e))
             }));
         }
+        let mut errs = Vec::new();
         for f in futs {
-            let _ = f.await;
+            if let Ok(Some(msg)) = f.await {
+                errs.push(msg);
+            }
         }
+        errs
     }
 
     async fn ensure_started(&self, guard: &mut Option<WorkerProc>) -> Result<()> {

@@ -1,165 +1,154 @@
-# Arista Bot — Automatización Multicuenta para Evony: The King's Return
+# Arista Bot — Multi-Account Automation for Evony: The King's Return
 
-**Arista Bot** es una plataforma local de automatización multicuenta para **Evony: The King's Return** en **Windows + BlueStacks 5**, construida con un motor nativo en **Rust (Tokio + ADB TCP)**, un pool paralelo de **RapidOCR acelerado por GPU DirectML** y un **panel web oscuro (Ant Design 5)** servido localmente en `http://127.0.0.1:8800`.
+**Arista Bot** is a local multi-account automation platform for **Evony: The King's Return** on **Windows + BlueStacks 5**, powered by a native **Rust (Tokio + ADB TCP)** engine, a parallel **DirectML GPU-accelerated RapidOCR** worker pool, and a local **Ant Design 5 dark-mode web dashboard** (`http://127.0.0.1:8800`) with built-in **English / Spanish i18n**.
 
-> **Seguridad por diseño:** Gem-safe (nunca pulsa Comprar ni gasta gemas sin límite explícito en escudo), *disconnect-safe* (pausa la cuenta automáticamente ante desconexión y jamás pulsa *Quit/Salir*), protección **SvS** (bloquea recolección fuera de burbuja) y toques humanizados anti-ban.  
-> *Aviso: automatizar Evony puede incumplir sus Términos de Servicio. Úsalo bajo tu propia responsabilidad.*
+> **Safe by design:** Gem-safe (never taps Buy or spends gems without an explicit shield cap), disconnect-safe (pauses immediately on disconnect and never taps Quit), **SvS Protection** (automatically blocks gathering outside your bubble), and humanized anti-ban taps.  
+> *Disclaimer: Automating Evony may violate its Terms of Service. Use at your own risk.*
 
 ---
 
-## Capturas de pantalla
+## Screenshots
 
-### Panel principal — Overview y configuración general
+### Overview & General Settings
 ![Arista Bot Overview](docs/screenshots/overview.png)
 
-### Gestión de Rallies — Auto-Join multicuenta y plantillas para Granjas
-![Arista Bot Gestión de Rallies](docs/screenshots/rallies.png)
+### Rally Management — Multi-Account Auto-Join & Farm Templates
+![Arista Bot Rally Management](docs/screenshots/rallies.png)
 
-### Escudos (Auto-Shield), Recolección, Estamina, Diarias y Entrenamiento T1
-![Arista Bot Escudos, Granja y T1](docs/screenshots/defense.png)
-
----
-
-## Novedades y características principales
-
-> Catálogo completo con todos los parámetros, roles y páginas del panel en **[FEATURES.md](./FEATURES.md)**.
-
-### Qué trae de nuevo Arista Bot
-- **Motor nativo en Rust (`murderbot-adb` + `murderbot-core` + `murderbot-web`):**
-  - Cliente **ADB TCP nativo** (`127.0.0.1:5037`) sin lanzar subprocesos `adb.exe` por cada captura o toque.
-  - Descubrimiento automático de instancias de **BlueStacks 5** desde `bluestacks.conf` con soporte nativo para **9+ cuentas concurrentes** a **`540×960`** (escalado dinámico desde `1080×1920`).
-  - Binario **portable** (`murderbot-rust.exe`) con autodetección de `ocr_daemon.py` y `.venv-win`, empaquetable en ZIP mediante GitHub Actions.
-- **Pipeline OCR de ultra baja latencia (`ocr_daemon.py` + `ocr_worker.rs`):**
-  - Pool paralelo de **3 procesos RapidOCR** sobre pipe binario RGBA (*zero-disk*, sin JPEG).
-  - Aceleración **DirectML GPU** (`onnxruntime-directml`, de **386 ms → 72 ms** por frame) + caché LRU `blake2b` (<0.3 ms en pantallas sin cambios) + caché `pidof` (30 s).
-  - Modo **HUD Strip (`OCR2`)** (42% superior + 26% inferior) para estado/escudo y recortes **ROI (`OCR1`)** para bucles rápidos.
-  - Diccionario **bilingüe ES / EN** tolerante a tildes y palabras pegadas (`AllianceWar`, `TruceAgreement`, `RallyMonthlyCard`) + **17+ jefes** con alias en ambos idiomas.
-- **Seguridad avanzada y anti-ban:**
-  - **Toques humanizados (`human_tap`):** jitter acampanado (±6 px), duración de presión variable (45–135 ms) y pausas aleatorias.
-  - **Protección Anti-*Auto-Join* y *Rally Monthly Card*:** ignora la barra inferior *Auto-Join*, verifica por OCR la pantalla *March Setup* antes de pulsar Preset/March y cierra popups de ofertas/tarjetas en cascada segura (*Back → X superior → X modal*).
-  - **Gem-safe**, **Disconnect-safe**, **Protección SvS** (bloquea recolección fuera de ciudad) y **DRY-RUN por defecto**.
-- **6 Perfiles de Rol en 1 clic y 13 tareas automatizadas:**
-  - Roles: **Principal (`Main`)**, **Setter Jefes (`RallySetter`)**, **Granja Rally (`Farm`)**, **Recolector (`Gatherer`)**, **Entrenador T1 (`Trainer`)** y **Personalizado (`Custom`)**.
-  - Tareas: **Auto-Join Rallies** (con plantilla masiva para todas las Granjas), **Caza de Jefes & Rally Setter** (modos *Crear Rally* y *Solo* con radio de alianza *hive* y reserva de estamina), **Auto-Shield**, **Auto-Stamina**, **Recolección**, **Ayuda de Alianza**, **Diarias**, **Cofres**, **Recaudación de Oro**, **Belleza**, **Ruleta**, **Entrenamiento T1** y **Mercado Negro**.
-- **Panel de control web moderno (`http://127.0.0.1:8800`):**
-  - Tema oscuro **Ant Design 5** con **7 páginas** (*Overview*, *Imperio*, *Gestión de Rallies*, *Caza de Jefes & Setter*, *Escudos/Granja/T1*, *Recortador Visual de Plantillas 540×960* y *Logs en Tiempo Real*).
-  - Desplegables de Presets `I`–`VIII`, interruptores switch, píldoras rápidas por tarea, KPIs en vivo y toggles instantáneos de **DRY-RUN / LIVE** y **SvS ON / OFF**.
+### Auto-Shield, Gathering, Stamina, Dailies & T1 Training
+![Arista Bot Shields, Farm & T1](docs/screenshots/defense.png)
 
 ---
 
-## Arquitectura
+## Highlights & New Features
+
+> Full feature breakdown, role presets, and dashboard reference in **[FEATURES.md](./FEATURES.md)**.
+
+- **Native Rust Engine (`murderbot-adb` + `murderbot-core` + `murderbot-web`):**
+  - Direct **ADB TCP wire protocol** (`127.0.0.1:5037`) — zero `adb.exe` subprocess spawning per screenshot or tap.
+  - Auto-discovery of **BlueStacks 5** instances from `bluestacks.conf`, running **9+ concurrent accounts** at **`540×960`** (dynamic scaling from `1080×1920`).
+  - Portable binary (`murderbot-rust.exe`) with automatic discovery of `ocr_daemon.py` and `.venv-win`, packaged via GitHub Actions Windows ZIP releases.
+- **Ultra-Low-Latency GPU OCR (`ocr_daemon.py` + `ocr_worker.rs`):**
+  - Parallel **3-process RapidOCR pool** over a zero-disk binary RGBA pipe (no temp files, no JPEG roundtrip).
+  - **DirectML GPU acceleration** (`onnxruntime-directml`, cutting inference from **386 ms → 72 ms** per frame) + `blake2b` LRU cache (<0.3 ms on unchanged frames) + 30 s `pidof` cache.
+  - **Stitched HUD Strip (`OCR2`)** (top 42% + bottom 26%) for status/shield probes and **cropped ROI (`OCR1`)** for hot paths.
+  - **Bilingual EN / ES game OCR** tolerant to accents and spaceless text (`AllianceWar`, `TruceAgreement`, `RallyMonthlyCard`) + **17+ bosses** with bilingual aliases.
+- **Safety & Anti-Ban:**
+  - **Humanized taps (`human_tap`):** center-biased ±6 px jitter, variable press duration (45–135 ms), and natural randomized pauses.
+  - **Auto-Join & Rally Monthly Card guard:** strictly ignores the bottom *Auto-Join* bar, verifies *March Setup* via OCR before tapping Preset/March, and safely dismisses popups via a 3-tier cascade (*Back → top-right X → modal X*).
+  - **Gem-safe**, **Disconnect-safe**, **SvS Guard**, and **DRY-RUN by default**.
+- **6 One-Click Role Profiles & 13 Automated Tasks:**
+  - Roles: **Main**, **Rally Setter**, **Rally Farm**, **Gatherer**, **T1 Trainer**, and **Custom**.
+  - Tasks: **Auto-Join Rallies** (with one-click Farm template sync), **Boss Hunt & Rally Setter** (*Create Rally* / *Solo*, alliance hive radius, stamina reserve), **Auto-Shield**, **Auto-Stamina**, **Resource Gathering**, **Alliance Help**, **Daily Rewards**, **Inventory Chests**, **Gold Levy**, **Beauty**, **Wheel**, **T1 Training**, and **Black Market**.
+- **7-Page Web Control Center (`http://127.0.0.1:8800`):**
+  - Dark **Ant Design 5** UI with **EN / ES language switcher**, Preset `I`–`VIII` dropdowns, toggle switches, quick task pills, live KPIs, visual `540×960` template cropper, and filterable real-time logs.
+
+---
+
+## Architecture
 
 ```text
-Navegador (http://127.0.0.1:8800)
+Browser (http://127.0.0.1:8800)  [EN / ES i18n]
         │  REST + JPEG stream
         ▼
-murderbot-web (Axum + ui.html Ant Design 5)
+murderbot-web (Axum + embedded Ant Design 5 ui.html)
         │
         ▼
 murderbot-core (Tokio · engine · tasks · i18n · scale_ui · models)
-   ├──► murderbot-adb (ADB TCP nativo :5037) ──► BlueStacks 5 (540×960)
-   └──► ocr_worker (3× pipe RGBA sin disco)  ──► ocr_daemon.py (RapidOCR + DirectML GPU)
+   ├──► murderbot-adb (Native ADB TCP :5037)  ──► BlueStacks 5 (540×960)
+   └──► ocr_worker (3× zero-disk RGBA pipes)  ──► ocr_daemon.py (RapidOCR + DirectML GPU)
 ```
 
 ---
 
-## Roadmap de instalación (Windows + BlueStacks 5)
+## Installation Roadmap (Windows + BlueStacks 5)
 
-### Opción rápida — Descargar Release compilada (sin instalar Rust)
-1. Descarga `arista-bot-vX.Y.Z-windows-x64.zip` desde la pestaña **[Releases](https://github.com/tarenas65/arista-bot/releases)** y descomprímelo en cualquier carpeta (ej. `C:\AristaBot\`).
-2. Asegúrate de tener **Python 3.12+** y **BlueStacks 5** (con ADB activado e instancias en `540×960`).
-3. Ejecuta **`instalar-ocr.bat`** una sola vez para crear `.venv-win` con RapidOCR + DirectML GPU.
-4. Ejecuta **`iniciar-dry-run.bat`** (modo seguro) o **`iniciar-live.bat`** (modo real). El panel se abrirá en `http://127.0.0.1:8800`.
+### Quick Option — Download Compiled Release (No Rust Required)
+1. Download `arista-bot-vX.Y.Z-windows-x64.zip` from **[Releases](https://github.com/tarenas65/arista-bot/releases)** and extract it anywhere (e.g. `C:\AristaBot\`).
+2. Ensure **Python 3.12+** and **BlueStacks 5** (with ADB enabled and instances set to `540×960`) are installed.
+3. Run **`setup-ocr.bat`** once to create `.venv-win` with RapidOCR + DirectML GPU.
+4. Launch **`start-dry-run.bat`** (safe simulation) or **`start-live.bat`** (live mode). The dashboard opens at `http://127.0.0.1:8800`.
 
-### Opción completa — Compilar desde código fuente (6 fases)
+### Full Option — Build From Source (6 Phases)
 
-Sigue estas **6 fases en orden** para pasar de un PC Windows limpio a tener **Arista Bot** compilado desde fuente con aceleración GPU.
+#### Phase 1 · Base Tools
+- **Git for Windows:** [git-scm.com](https://git-scm.com/download/win)
+- **Python 3.12+:** [python.org](https://www.python.org/downloads/) (check *"Add python.exe to PATH"*).
+- **Rust (`rustup` + `cargo`):** [rustup.rs](https://rustup.rs/) (requires *Visual Studio Build Tools* with C++ workload).
+- **BlueStacks 5:** [bluestacks.com](https://www.bluestacks.com/) (Pie 64-bit instances).
 
-### Fase 1 · Instalar herramientas base
-- **Git para Windows:** [git-scm.com](https://git-scm.com/download/win)
-- **Python 3.12+:** [python.org](https://www.python.org/downloads/) (marcar *"Add python.exe to PATH"*).
-- **Rust (`rustup` + `cargo`):** [rustup.rs](https://rustup.rs/) (requiere *Visual Studio Build Tools* con carga de trabajo C++ para compilar en Windows).
-- **BlueStacks 5:** [bluestacks.com](https://www.bluestacks.com/) (instancias Pie 64-bit).
+#### Phase 2 · Configure BlueStacks 5 & ADB
+1. In **BlueStacks → Settings → Advanced**, enable **Android Debug Bridge (ADB)**.
+2. Set every instance to **Portrait `540×960`** (160 DPI) for minimal CPU/RAM usage across 9+ accounts; all bot coordinates scale automatically from `1080×1920`.
+3. Install **Evony: The King's Return** (Google Play, package `com.topgamesinc.evony`) and sign in.
 
-### Fase 2 · Configurar BlueStacks 5 y ADB
-1. En **BlueStacks → Ajustes → Avanzado**, activa **Android Debug Bridge (ADB)**.
-2. Configura cada instancia en **Modo Retrato `540×960`** (160 DPI): reduce drásticamente el consumo de CPU/RAM para correr múltiples cuentas en paralelo; el bot escala automáticamente todas las coordenadas desde `1080×1920`.
-3. Instala **Evony: The King's Return** (Google Play, paquete `com.topgamesinc.evony`) en tus instancias e inicia sesión normalmente.
-
-### Fase 3 · Clonar el proyecto y preparar el worker OCR (GPU DirectML)
+#### Phase 3 · Clone & Setup GPU OCR Worker
 ```powershell
 git clone https://github.com/tarenas65/arista-bot.git
 cd arista-bot
 
-# Crear entorno virtual Python e instalar RapidOCR + DirectML GPU
+# Create Python venv and install RapidOCR + DirectML GPU
 python -m venv .venv-win
 .\.venv-win\Scripts\pip.exe install -r requirements-windows.txt
 
-# Verificar que la GPU DirectML está disponible (debe listar 'DmlExecutionProvider')
+# Verify DirectML GPU provider (should include 'DmlExecutionProvider')
 .\.venv-win\Scripts\python.exe -c "import onnxruntime as ort; print(ort.get_available_providers())"
 ```
 
-### Fase 4 · Compilar y probar el motor Rust
+#### Phase 4 · Test & Build the Rust Engine
 ```powershell
-# Ejecutar tests unitarios (i18n ES/EN, escalado 540x960, filtro Auto-Join / Monthly Card)
+# Run unit tests (EN/ES i18n, 540x960 scaling, Auto-Join / Monthly Card guards)
 cargo test --manifest-path rust\Cargo.toml
 
-# Compilar binario optimizado de producción
+# Build optimized release binary
 cargo build --release --manifest-path rust\Cargo.toml
 ```
 
-> **Rutas personalizadas:** si clonaste el repo fuera de `C:\Proyectos-agy\evobot\murder-bot`, define antes de arrancar:
-> ```powershell
-> $env:MURDERBOT_ROOT   = (Get-Location).Path
-> $env:MURDERBOT_PYTHON = "$((Get-Location).Path)\.venv-win\Scripts\python.exe"
-> ```
-
-### Fase 5 · Primer arranque seguro (`DRY-RUN`) y configuración
-1. Arranca el panel en modo simulación (sin realizar ningún toque en el juego):
+#### Phase 5 · First Safe Launch (`DRY-RUN`)
+1. Start the control center in read-only simulation mode:
    ```powershell
    .\rust\target\release\murderbot-rust.exe
    ```
-2. Abre **`http://127.0.0.1:8800`** en tu navegador.
-3. Pulsa **Detectar instancias** para importar automáticamente los puertos activos de `bluestacks.conf`.
-4. Asigna a cada cuenta su **Perfil de Rol** (`Main`, `RallySetter`, `Farm`, `Gatherer`, `Trainer`) y ajusta Presets (I–VIII), burbujas y **Modo SvS**.
-5. Comprueba en **Overview** y **Logs en Tiempo Real** que el OCR identifica correctamente las pantallas (`city`, `world_map`, `alliance_war`) y los temporizadores de escudo.
+2. Open **`http://127.0.0.1:8800`** in your browser.
+3. Click **Detect instances** to import active ports from `bluestacks.conf`.
+4. Assign a **Role Profile** (`Main`, `Rally Setter`, `Rally Farm`, `Gatherer`, `T1 Trainer`) and configure Presets (`I`–`VIII`), shields, and **SvS Mode**.
+5. Verify in **Overview** and **Live Logs** that OCR accurately detects screens (`city`, `world_map`, `alliance_war`) and shield timers.
 
-### Fase 6 · Paso a producción (`LIVE`)
-1. Inicia primero **1 sola cuenta granja** y cambia el modo a **LIVE** (desde el panel o arrancando con `--live`):
+#### Phase 6 · Go Live (`LIVE`)
+1. Test **1 single farm account** first in live mode:
    ```powershell
-   # Modo LIVE (control manual de qué cuentas inician)
+   # Live mode (start accounts individually from the dashboard)
    .\rust\target\release\murderbot-rust.exe --live
 
-   # Modo LIVE iniciando automáticamente todas las cuentas configuradas
+   # Live mode starting all configured accounts automatically
    .\rust\target\release\murderbot-rust.exe --live --start-all
    ```
-2. Verifica 2–3 ciclos completos en los logs en vivo (entrada a rallies, verificación de *March Setup* y cierre seguro de popups).
-3. Una vez validado, activa el resto de instancias con **Iniciar todas**.
+2. Confirm 2–3 clean cycles in the live log (rally join, *March Setup* check, popup dismissal).
+3. Once verified, start the remaining accounts with **Start all**.
 
 ---
 
-## Documentación
+## Documentation
 
-- **[FEATURES.md](./FEATURES.md)** — Detalle completo de todas las features, optimizaciones (ADB TCP, DirectML GPU, HUD Strip), protecciones anti-ban, los 6 perfiles de rol, las 13 tareas y las 7 páginas del panel.
-- **[DESARROLLO.md](./DESARROLLO.md)** — Arquitectura interna, flujo Git, invariantes de seguridad, guía de OCR, escalado de pantallas, checklist de 6 pasos para nuevas actividades y *Evony Patch Playbook* (protocolo ante actualizaciones del juego).
+- **[FEATURES.md](./FEATURES.md)** — Complete catalog of features, performance optimizations (ADB TCP, DirectML GPU, HUD Strip), anti-ban guards, 6 role profiles, 13 tasks, and 7 dashboard pages.
+- **[DEVELOPMENT.md](./DEVELOPMENT.md)** — Internal architecture, Git workflow, safety invariants, OCR tuning guide, coordinate scaling, 6-step checklist for adding new tasks, and the **Evony Patch Playbook**.
 
 ---
 
-## Estructura del repositorio
+## Repository Structure
 
-| Ruta | Descripción |
+| Path | Description |
 |---|---|
-| `rust/crates/murderbot-adb/` | Cliente ADB TCP nativo y descubrimiento de instancias BlueStacks 5 |
-| `rust/crates/murderbot-core/` | Motor Tokio, planificador, 13 tareas, i18n ES/EN, escalado UI y pool OCR |
-| `rust/crates/murderbot-web/` | Servidor HTTP Axum y dashboard SPA embebido (`ui.html`) |
-| `ocr_daemon.py` | Worker RapidOCR binario con aceleración GPU DirectML y caché LRU |
-| `release/` | Scripts portables de instalación (`instalar-ocr.bat`) y arranque para el ZIP |
-| `.github/workflows/release.yml` | Pipeline CI/CD de compilación y publicación de Releases Windows x64 ZIP |
-| `i18n_ocr.py`, `scale_ui.py`, `adb_client.py` | Módulos Python de soporte y auto-tests offline |
-| `docs/screenshots/` | Capturas de pantalla de la interfaz (sin cuentas conectadas) |
-| `FEATURES.md` | Catálogo completo de funcionalidades y novedades |
-| `DESARROLLO.md` | Guía de desarrollo, extensión de tareas y protocolo post-parche |
+| `rust/crates/murderbot-adb/` | Native ADB TCP client and BlueStacks 5 instance discovery |
+| `rust/crates/murderbot-core/` | Tokio engine, scheduler, 13 tasks, EN/ES i18n, UI scaling, and OCR pool |
+| `rust/crates/murderbot-web/` | Axum HTTP server and embedded bilingual SPA dashboard (`ui.html`) |
+| `ocr_daemon.py` | Binary-piped RapidOCR worker with DirectML GPU acceleration and LRU cache |
+| `release/` | Portable Windows setup (`setup-ocr.bat`) and launcher scripts for ZIP releases |
+| `.github/workflows/release.yml` | CI/CD workflow for building and publishing Windows x64 ZIP releases |
+| `docs/screenshots/` | Sanitized UI screenshots (zero connected accounts) |
+| `FEATURES.md` | Complete feature and optimization catalog |
+| `DEVELOPMENT.md` | Developer guide, task extension checklist, and Evony Patch Playbook |
 
 ---
 
-*Basado inicialmente en `vipulnsward/murder-bot` y reescrito para Windows multicuenta sobre motor nativo Rust + DirectML OCR.*
+*Originally forked from `vipulnsward/murder-bot` and rebuilt for multi-account Windows automation on a native Rust + DirectML OCR architecture.*

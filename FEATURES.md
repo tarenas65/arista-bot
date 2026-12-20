@@ -1,94 +1,94 @@
-# Funcionalidades y Novedades — Arista Bot
+# Features & Highlights — Arista Bot
 
-Guía completa de **todas las características, optimizaciones de rendimiento, protecciones de seguridad y herramientas** integradas en **Arista Bot**.
+Comprehensive reference of **all features, performance optimizations, safety guards, and dashboard tools** built into **Arista Bot**.
 
 ---
 
-## 1. Motor Nativo en Rust y Optimizaciones de Rendimiento
+## 1. Native Rust Engine & Performance Optimizations
 
-Arista Bot sustituye el bucle monoinstancia en Python por un motor nativo compilado en **Rust (`Tokio` + `Axum`)** diseñado para operar **9 o más instancias de BlueStacks 5** en paralelo sobre Windows:
+Arista Bot replaces single-instance Python loops with a compiled **Rust (`Tokio` + `Axum`)** engine built to drive **9+ concurrent BlueStacks 5 instances** on Windows:
 
-| Mejora | Cómo funciona | Impacto |
+| Optimization | How It Works | Impact |
 |---|---|---|
-| **Cliente ADB TCP nativo** (`murderbot-adb`) | Habla directamente con el servidor ADB (`127.0.0.1:5037`) mediante el protocolo binario oficial en lugar de lanzar `adb.exe` / `HD-Adb.exe` por cada comando. | Elimina el overhead de creación de procesos Windows en cada captura, tap y swipe. |
-| **Pool paralelo 3× RapidOCR** (`ocr_worker.rs`) | Mantiene 3 procesos persistentes de `ocr_daemon.py` en paralelo con reparto sin contención (sin GIL de Python ni cola única). | Permite escanear y operar hasta 3 instancias simultáneamente sin bloqueos. |
-| **Pipe binario RGBA *zero-disk*** | Envía el framebuffer crudo RGBA por `stdin` con una cabecera de 28 bytes (sin escribir imágenes a disco ni codificar/decodificar JPEG). | Latencia mínima de E/S y cero desgaste de disco SSD. |
-| **Aceleración GPU DirectML** (`onnxruntime-directml`) | Activa automáticamente `DmlExecutionProvider` en GPUs Windows (NVIDIA/AMD/Intel). | Reduce la inferencia RapidOCR de **~386 ms a ~72 ms** por frame. |
-| **Modo HUD Strip (`OCR2`)** | Recorta y pega únicamente el **42% superior** (cabeceras, escudo, desconexión) y el **26% inferior** (Alliance, Mail, coordenadas `X:Y`), remapeando las coordenadas `Y`. | ~2× más rápido para sondeos de estado, escudo y pantalla actual. |
-| **Recortes ROI (`OCR1`) + `fast_ocr`** | En bucles críticos (p. ej. lista de rallies y *March Setup*) solo escanea la franja exacta de interés, saltándose `pidof` y compresión JPEG. | Respuesta inmediata al unirse a rallies rápidos. |
-| **Caché LRU `blake2b` + caché `pidof`** | 64 entradas de caché por hash submuestreado en `ocr_daemon.py` (<0.3 ms si la pantalla no cambió) y caché de `pidof` de 30 s en `engine.rs`. | Ahorro drástico de CPU/GPU en pantallas estáticas. |
-| **Escalado dinámico (`scale_ui`)** | Todas las coordenadas y cajas se definen en `1080×1920` y se escalan en tiempo real al tamaño del frame (`540×960`, `720×1280`, etc.). | Permite correr 9+ instancias a `540×960` con bajo consumo de RAM/CPU. |
-| **Binario portable + Release ZIP** | `murderbot-rust.exe` autodetecta `ocr_daemon.py` y `.venv-win` junto al ejecutable; GitHub Actions genera un ZIP listo para usar. | Instalación sin necesidad de compilar Rust en el equipo destino. |
+| **Native ADB TCP Client** (`murderbot-adb`) | Speaks the official binary ADB wire protocol directly to `127.0.0.1:5037` instead of spawning `adb.exe` / `HD-Adb.exe` subprocesses. | Eliminates Windows process-creation overhead on every screenshot, tap, and swipe. |
+| **3-Process Parallel RapidOCR Pool** (`ocr_worker.rs`) | Maintains 3 persistent `ocr_daemon.py` workers with contention-free slot dispatch (zero Python GIL contention, zero single-mutex bottleneck). | Scans and drives up to 3 accounts concurrently without stalling. |
+| **Zero-Disk Binary RGBA Pipe** | Streams raw RGBA framebuffers over `stdin` with a 28-byte header (no temp files, no JPEG encode/decode). | Minimal I/O latency and zero SSD wear. |
+| **DirectML GPU Acceleration** (`onnxruntime-directml`) | Automatically enables `DmlExecutionProvider` on Windows GPUs (NVIDIA/AMD/Intel). | Cuts RapidOCR inference from **~386 ms down to ~72 ms** per frame. |
+| **Stitched HUD Strip (`OCR2`)** | Stitches only the **top 42%** (headers, City Buff, Truce Agreement, Disconnect) and **bottom 26%** (Alliance, Mail, `X:Y` coords), remapping `Y` coordinates back to full-frame space. | ~2× faster routine status, shield, and screen probes. |
+| **Cropped ROI (`OCR1`) + `fast_ocr`** | Hot paths (rally join strip, *March Setup* box) scan only the exact target region while skipping `pidof` and JPEG compression. | Instant reaction when joining fast rallies. |
+| **`blake2b` LRU Cache + `pidof` Cache** | 64-entry downsampled frame hash cache in `ocr_daemon.py` (<0.3 ms on unchanged frames) + 30 s `pidof` cache in `engine.rs`. | Major CPU/GPU savings on static screens. |
+| **Dynamic UI Scaling (`scale_ui`)** | Reference coordinates (`1080×1920`) scale dynamically to any live resolution (`540×960`, `720×1280`, etc.). | Runs 9+ BlueStacks instances at `540×960` with low RAM/CPU footprint. |
+| **Portable Binary + Release ZIP** | `murderbot-rust.exe` auto-discovers `ocr_daemon.py` and `.venv-win` next to the executable; GitHub Actions packages a ready-to-run Windows ZIP. | End users can run releases without installing Rust. |
 
 ---
 
-## 2. Seguridad, Anti-Ban y Protecciones
+## 2. Safety, Anti-Ban & Guardrails
 
-- **Toques humanizados (`human_tap`):** cada pulsación aplica un desplazamiento aleatorio con distribución acampanada (*center-biased*, ±6 px), duración de presión variable (**45–135 ms**) y pausas humanas entre acciones.
-- **Protección Anti-*Auto-Join* y *Rally Monthly Card*:**
-  - `RALLY_STRIP_REF` (`y ≤ 1650`) y `parse_join_buttons` (`y ≤ 1640`) excluyen estrictamente la barra inferior *Auto-Join*.
-  - Antes de pulsar Preset o *March*, el bot verifica por OCR que la pantalla de **March Setup** se haya abierto realmente (`is_march_setup`). Si el rally expiró o no abrió, nunca pulsa abajo a la derecha a ciegas.
-  - `dismiss_popup()` cierra popups de *Rally Monthly Card*, ofertas y diálogos de salida con una cascada segura en 3 niveles (Android Back → X superior derecha → X de modal centrado), sin tocar nunca botones de compra.
-- **Gem-Safe:** jamás pulsa `Buy` / `Comprar` / `Subscribe` / `Suscribirse`. El único gasto de gemas opcional está acotado por `max_gemas` en la renovación de escudo.
-- **Disconnect-Safe:** si detecta cualquier aviso de desconexión (`disconnected`, `desconectado`, `otro dispositivo`, `someone login`), pausa la cuenta inmediatamente y **nunca** pulsa *Quit / Salir*.
-- **Protección SvS (`SvS ON`):** cuando está activada desde el panel, bloquea automáticamente la tarea de recolección (`recolectar`) para no sacar tropas fuera de la burbuja.
-- **Modo `DRY-RUN` por defecto:** permite observar capturas, OCR, pantallas y logs sin realizar un solo toque hasta activar `LIVE`.
+- **Humanized Taps (`human_tap`):** center-biased bell-curve jitter (±6 px), variable press duration (**45–135 ms**), and randomized human pauses.
+- **Anti-*Auto-Join* & *Rally Monthly Card* Protection:**
+  - `RALLY_STRIP_REF` (`y ≤ 1650`) and `parse_join_buttons` (`y ≤ 1640`) strictly exclude the bottom *Auto-Join* bar.
+  - Before tapping Preset or *March*, the bot verifies via OCR that **March Setup** actually opened (`is_march_setup`). If a rally expired or failed to open, it never blindly taps the bottom-right corner.
+  - `dismiss_popup()` closes *Rally Monthly Card*, sales, and exit dialogs using a safe 3-tier cascade (Android Back → top-right X → centered modal X), never touching Buy buttons.
+- **Gem-Safe:** never taps `Buy` / `Subscribe` / purchase buttons. The only optional gem spend is strictly bounded by `max_gemas` for shield renewal.
+- **Disconnect-Safe:** immediately pauses the account on disconnect detection (`disconnected`, `someone login`, `otro dispositivo`) and **never** taps *Quit*.
+- **SvS Guard (`SvS ON`):** automatically blocks resource gathering (`recolectar`) whenever SvS mode is enabled so troops never leave your bubble.
+- **`DRY-RUN` by Default:** inspect screenshots, OCR output, screens, and logs with zero taps before switching to `LIVE`.
 
 ---
 
-## 3. Multicuenta, Idiomas y Perfiles de Rol
+## 3. Multi-Account, Bilingual OCR & Role Profiles
 
-### Descubrimiento automático de BlueStacks 5
-- Lee `C:\ProgramData\BlueStacks_nxt\bluestacks.conf` para importar automáticamente todas las instancias (nombre de ventana, puerto ADB, resolución y DPI) y comprueba cuáles están online.
-- También permite agregar instancias manualmente por puerto desde el panel.
+### BlueStacks 5 Auto-Discovery
+- Parses `C:\ProgramData\BlueStacks_nxt\bluestacks.conf` to import all instances (window name, ADB port, resolution, DPI) and checks live TCP availability.
+- Supports manually adding instances by port from the dashboard.
 
-### Motor OCR Bilingüe (Español + Inglés)
-- Reconoce automáticamente la interfaz tanto en **español (`es-ES`)** como en **inglés (`en-US`)** (`Auto ES/EN`).
-- Normaliza tildes/diacríticos y tolera palabras pegadas típicas de `540×960` (`AllianceWar`, `TruceAgreement`, `MonsterWar`, `RallyMonthlyCard`).
-- Reconoce **17+ jefes** con sus alias en ambos idiomas: *Ymir, Cerberus/Cerbero, Hydra/Hidra, Bayard/Bayardo, Pan, Viking/Vikingo, Golem, Griffin/Grifo, Ifrit, Kamaitachi, Pharaoh/Faraón, Baphomet/Bafomet, Typhon/Tifón, Sphinx/Esfinge, Witch/Bruja, Pumpkin/Calabaza, Warlord/Señor de la Guerra*.
+### Bilingual Game OCR (English + Spanish)
+- Automatically recognizes Evony UI in both **English (`en-US`)** and **Spanish (`es-ES`)** (`Auto EN/ES`).
+- Strips accents/diacritics and handles spaceless `540×960` OCR output (`AllianceWar`, `TruceAgreement`, `MonsterWar`, `RallyMonthlyCard`).
+- Recognizes **17+ bosses** with bilingual aliases: *Ymir, Cerberus, Hydra, Bayard, Pan, Viking, Golem, Griffin, Ifrit, Kamaitachi, Pharaoh, Baphomet, Typhon, Sphinx, Witch, Pumpkin, Warlord*.
 
-### 6 Perfiles de Rol en 1 clic
-Cambiar el rol de una cuenta reconfigura automáticamente su modo y tareas recomendadas:
+### 6 One-Click Role Profiles
+Switching a role reconfigures the account's mode and recommended tasks instantly:
 
-| Rol | Modo | Rallies | Boss Hunt | Recolectar | Escudo | Estamina | Mantenimiento |
+| Role | Mode | Rallies | Boss Hunt | Gather | Shield | Stamina | Maintenance |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **👑 Principal (`main`)** | `jefes` | ✅ | ✅ (`rally`) | ❌ | ✅ | ✅ | Ayuda + Diarias |
-| **🐉 Setter Jefes (`rally_setter`)** | `jefes` | ✅ | ✅ (`rally`, radio 50) | ❌ | ✅ | ✅ | Configurable |
-| **🌾 Granja Rally (`farm`)** | `rally` | ✅ | ❌ | ❌ | ✅ | ✅ | Ayuda + Diarias + Recaudar + Belleza |
-| **⛏ Recolector (`gatherer`)** | `recolectar` | ❌ | ❌ | ✅ | ✅ | ❌ | Ayuda |
-| **🐎 Entrenador T1 (`trainer`)** | `rally` | ✅ | ❌ | ❌ | ✅ | ❌ | Entrenar T1 activo |
-| **⚙ Personalizado (`custom`)** | Libre | Libre | Libre | Libre | Libre | Libre | Totalmente manual |
+| **👑 Main (`main`)** | `jefes` | ✅ | ✅ (`rally`) | ❌ | ✅ | ✅ | Help + Dailies |
+| **🐉 Rally Setter (`rally_setter`)** | `jefes` | ✅ | ✅ (`rally`, 50 tiles) | ❌ | ✅ | ✅ | Configurable |
+| **🌾 Rally Farm (`farm`)** | `rally` | ✅ | ❌ | ❌ | ✅ | ✅ | Help + Dailies + Levy + Beauty |
+| **⛏ Gatherer (`gatherer`)** | `recolectar` | ❌ | ❌ | ✅ | ✅ | ❌ | Help |
+| **🐎 T1 Trainer (`trainer`)** | `rally` | ✅ | ❌ | ❌ | ✅ | ❌ | T1 Training enabled |
+| **⚙ Custom (`custom`)** | Custom | Custom | Custom | Custom | Custom | Custom | Fully manual |
 
 ---
 
-## 4. Las 13 Tareas Automatizadas
+## 4. The 13 Automated Tasks
 
-Cada instancia gestiona temporizadores independientes (`last_task_ts`) respetando el siguiente orden de prioridad:
+Each account tracks independent per-task timers (`last_task_ts`) in priority order:
 
-1. **Auto-Shield (`escudo`):** comprueba el tiempo restante de *Truce Agreement* (`2d 17:30` / `05:12:00`) cada `cada_minutos` y aplica el escudo configurado (`8h`, `24h`, `3d`, `7d`) cuando baja de `horas_antes` (con objetos propios o gemas dentro de `max_gemas`).
-2. **Auto-Join Rallies (`rally`):** navega a *Alliance War → Monster War*, filtra botones *Join/Unirse* válidos, selecciona Preset (`I`–`VIII`), respeta `por_vuelta` y `reserva_marchas`, admite filtro *Solo Jefes* y **plantilla masiva para aplicar a todas las Granjas en 1 clic**.
-3. **Caza de Jefes & Auto-Setter (`boss_hunt`):** escanea el Mapa del Mundo en torno a las coordenadas de la alianza (`hive_x`, `hive_y`, `radio_alianza`), respeta `reserva_estamina`, y lanza **Crear Rally** (5 / 10 / 30 / 60 min) o ataque **Solo** con el Preset elegido sobre la lista de jefes seleccionada.
-4. **Recolección de Recursos (`recolectar`):** busca nodos de Comida, Madera, Piedra o Hierro (nivel mín/máx) y envía marchas con Preset. **Bloqueada automáticamente si SvS está activo.**
-5. **Auto-Stamina (`estamina`):** lee `actual/máximo` en el perfil de Monarca cada `cada_minutos`; si baja de `minimo_pct`, recarga usando exclusivamente objetos propios del inventario.
-6. **Ayuda de Alianza (`ayuda`):** entra en Alianza y pulsa *Help All / Ayudar a todos* cada `cada_horas`.
-7. **Recompensas Diarias (`diarias`):** abre Misiones/Actividades y reclama recompensas (*Claim All*) cada `cada_horas`.
-8. **Cofres de Inventario (`cofres`):** abre cofres del inventario pulsando únicamente botones *Open/Abrir* (nunca *Buy*).
-9. **Recaudación de Oro (`recaudar`):** ejecuta *Free Levy / Recaudar* de forma periódica.
-10. **Belleza (`belleza`):** gestiona visitas/regalos periódicos configurables (`regalos`).
-11. **Ruleta (`ruleta`):** ejecuta tiradas periódicas (*Spin / Tirar*).
-12. **Entrenamiento T1 (`entrenar`):** entrena tropas T1 con configuración de `meta_caballos`, `por_tanda` y `max_ciclos`.
-13. **Mercado Negro (`mercado`):** refresca/opera el Mercado Negro respetando un tope configurable (`max_gemas_dia`).
+1. **Auto-Shield (`escudo`):** reads remaining *Truce Agreement* time (`2d 17:30` / `05:12:00`) every `cada_minutos` and applies the chosen shield (`8h`, `24h`, `3d`, `7d`) when below `horas_antes` (owned items or gems within `max_gemas`).
+2. **Auto-Join Rallies (`rally`):** navigates to *Alliance War → Monster War*, filters valid *Join* buttons, selects Preset (`I`–`VIII`), respects `por_vuelta` and `reserva_marchas`, supports *Bosses Only*, and includes a **one-click Farm template sync**.
+3. **Boss Hunt & Auto-Setter (`boss_hunt`):** scans the World Map around alliance hive coordinates (`hive_x`, `hive_y`, `radio_alianza`), respects `reserva_estamina`, and launches **Create Rally** (5 / 10 / 30 / 60 min) or **Solo** attacks on configured bosses.
+4. **Resource Gathering (`recolectar`):** searches Food, Lumber, Stone, or Ore tiles (min/max level) and dispatches marches with a Preset. **Automatically blocked when SvS Mode is ON.**
+5. **Auto-Stamina (`estamina`):** reads `cur/cap` from the Monarch profile every `cada_minutos`; refills using owned items only when below `minimo_pct`.
+6. **Alliance Help (`ayuda`):** opens Alliance and taps *Help All* every `cada_horas`.
+7. **Daily Rewards (`diarias`):** opens Quests/Activities and taps *Claim All* every `cada_horas`.
+8. **Inventory Chests (`cofres`):** opens inventory chests using *Open* buttons only (never *Buy*).
+9. **Gold Levy (`recaudar`):** collects periodic *Free Levy*.
+10. **Beauty (`belleza`):** periodic visits/gifts (`regalos`).
+11. **Wheel (`ruleta`):** periodic wheel spins.
+12. **T1 Training (`entrenar`):** trains T1 troops with configurable goal (`meta_caballos`), batch size (`por_tanda`), max cycles, and a built-in resource/batch calculator in the UI.
+13. **Black Market (`mercado`):** periodic market actions bounded by a daily gem cap (`max_gemas_dia`).
 
 ---
 
-## 5. Panel Web — Arista Bot Control Center (7 Páginas)
+## 5. Web Control Center — 7 Pages with EN / ES i18n
 
-Servido localmente en `http://127.0.0.1:8800` con diseño oscuro **Ant Design 5** (desplegables de Presets `I`–`VIII`, interruptores tipo switch, KPIs en vivo y cero dependencias externas de build):
+Served at `http://127.0.0.1:8800` in **Ant Design 5 dark theme** with a **live EN / ES language switcher** in the header (persisted in `localStorage`), Preset `I`–`VIII` dropdowns, Ant Design toggle switches, and zero frontend build steps:
 
-1. **Overview · Cuentas:** tarjetas por instancia con miniatura en vivo, indicador de estado/pantalla/burbuja, selector de rol, modo rápido (`Rallies` / `Jefes` / `Recolec.`), mini-KPIs, píldoras de activación rápida de tareas, editor inline de ajustes, detección de BlueStacks, configuración global y feed de *Actividad en vivo*.
-2. **Imperio · Recursos y Escudos:** tabla panorámica de coordinación con barras de progreso de burbuja (verde/ámbar/rojo según horas restantes), estado de Evony (`UP`/`DOWN`), pantalla actual, contadores y lectura OCR reciente por cuenta.
-3. **Gestión de Rallies:** configuración por cuenta de Auto-Join, Preset (`I`–`VIII`), marchas por vuelta, reserva libre, tropa T1 y *Solo Jefes*, más barra superior para **aplicar la plantilla a todas las Granjas** de una sola vez.
-4. **Caza de Jefes & Setter:** tabla dedicada para activar caza de jefes en cualquier cuenta, elegir modo (*Crear Rally* / *Solo*), temporizador de rally, Preset, radio de alianza (`15`–`300` tiles), coordenadas `Hive X / Y` y reserva de estamina.
-5. **Escudos, Granja y T1:** panel 24/7 unificado para *Auto-Shield* (tipo y horas de renovación), recolección (con aviso SvS), umbral de estamina, ayuda, diarias y entrenamiento T1.
-6. **Plantillas (`540×960`):** recortador visual interactivo sobre la captura real de cualquier instancia para guardar plantillas PNG personalizadas en `templates_custom/`.
-7. **Logs en Tiempo Real:** consola filtrable por cuenta y por nivel (`✔ Hecho`, `⚠ Avisos`, sistema).
+1. **Overview · Accounts:** live account cards with screenshot thumbnails, screen/status/shield badges, role selector, segmented mode switcher (`Rallies` / `Bosses` / `Gather`), mini-KPIs, quick task pills, inline task editor (including T1 resource calculator), BlueStacks detection, global settings, and live activity feed.
+2. **Empire · Resources & Shields:** fleet-wide coordination table with color-coded shield progress bars (green/amber/red), Evony `UP`/`DOWN` status, current screen, counters, and recent OCR tokens.
+3. **Rally Management:** per-account Auto-Join table with Preset (`I`–`VIII`), marches/cycle, reserve, T1 troop, *Bosses Only*, and a top template bar to **apply settings to all Farms in one click**.
+4. **Boss Hunt & Setter:** dedicated table to enable boss hunting on any account, pick mode (*Create Rally* / *Solo*), rally timer, Preset, hive radius (`15`–`300` tiles), `Hive X / Y` coordinates, and stamina reserve.
+5. **Shields, Farm & T1:** unified 24/7 table for *Auto-Shield*, gathering (with SvS badge), stamina threshold, alliance help, dailies, and T1 training.
+6. **Templates (`540×960`):** interactive drag-to-crop tool over any instance's live capture to save custom PNG templates into `templates_custom/`.
+7. **Live Logs:** full console filterable by account and severity (`✔ Done`, `⚠ Warnings`).

@@ -1,41 +1,23 @@
+# Rust build artifacts & release packages
+rust/target/
+dist/
+.rust_tmp/
+
+# Python OCR venv & cache
+.venv/
+.venv-win/
 __pycache__/
 *.pyc
-evony-venv/
-evony_status.html
-hls/
-*.log
-state_*.png
-status_latest.png
-run_*.log
-.gstack/
-hls.min.js
-game_brain/screens/
-.venv/
-keep/web/node_modules/
-keep/web/dist/
-keep/web/.vite/
-game_brain/*.db
-llm_decisions.jsonl
-battle_reports.jsonl
-data/pages/
-data/generals.raw.jsonl
-data/live_frames/
-game_brain/live/
 
-# --- secrets: never commit (added for Render/GitHub deploy safety) ---
-.env
-*.env
-deploy/.env
-neo_app/.evony_account.enc
-neo_app/.enc_key
-neo_app/.secret
-*.enc
-.enc_key
-.secret
-
-# Rust build artifacts & local runtime state
-rust/target/
-.rust_tmp/
+# Local runtime state & custom templates (never commit personal accounts)
 accounts.json
 accounts_rust.json
 templates_custom/
+*.log
+
+# Secrets
+.env
+*.env
+*.enc
+.enc_key
+.secret

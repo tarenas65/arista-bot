@@ -1,6 +1,8 @@
-//! MurderBot Rust Control Center — Native Axum HTTP server (`http://127.0.0.1:8800`)
-//! featuring the Pandora Games Dark Purple/Gold UX + Role Profiles + Boss Hunter / Rally Setter
-//! + SvS Mode + T1 Horse Calculator + Visual Template Cropper + Live Native ADB TCP Screenshots.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+//! Arista Bot Control Center — Native Axum HTTP server (`http://127.0.0.1:8800`)
+//! featuring Ant Design 5 dark theme, Role Profiles, Boss Hunter / Rally Setter,
+//! SvS Mode, T1 Horse Calculator, Visual Template Cropper, and Live Native ADB TCP Screenshots.
 
 use axum::{
     extract::{Path as AxPath, State},
@@ -23,10 +25,12 @@ use std::path::PathBuf;
 const INDEX_HTML: &str = include_str!("ui.html");
 
 fn resolve_repo_root() -> PathBuf {
-    if let Ok(v) = std::env::var("MURDERBOT_ROOT") {
-        let trimmed = v.trim();
-        if !trimmed.is_empty() {
-            return PathBuf::from(trimmed);
+    for var in ["ARISTA_ROOT", "MURDERBOT_ROOT"] {
+        if let Ok(v) = std::env::var(var) {
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                return PathBuf::from(trimmed);
+            }
         }
     }
     if let Ok(exe) = std::env::current_exe() {
@@ -51,10 +55,12 @@ fn resolve_repo_root() -> PathBuf {
 }
 
 fn resolve_python_bin(repo_root: &std::path::Path) -> PathBuf {
-    if let Ok(v) = std::env::var("MURDERBOT_PYTHON") {
-        let trimmed = v.trim();
-        if !trimmed.is_empty() {
-            return PathBuf::from(trimmed);
+    for var in ["ARISTA_PYTHON", "MURDERBOT_PYTHON"] {
+        if let Ok(v) = std::env::var(var) {
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                return PathBuf::from(trimmed);
+            }
         }
     }
     let candidates = [
@@ -72,6 +78,21 @@ fn resolve_python_bin(repo_root: &std::path::Path) -> PathBuf {
     PathBuf::from("python")
 }
 
+fn open_browser_silent(url: &str) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", url])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .spawn();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -80,6 +101,41 @@ async fn main() -> anyhow::Result<()> {
 
     let repo_root = resolve_repo_root();
     let python_bin = resolve_python_bin(&repo_root);
+    let log_file = repo_root.join("arista-errors.log");
+
+    // Capture any unexpected panic into arista-errors.log since we run without a console window
+    {
+        let lf = log_file.clone();
+        std::panic::set_hook(Box::new(move |info| {
+            let ts = Local::now().format("%Y-%m-%d %H:%M:%S");
+            let line = format!("[{}] PANIC: {}\n", ts, info);
+            let _ = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&lf)
+                .and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
+        }));
+    }
+
+    let args: Vec<String> = std::env::args().collect();
+    let port: u16 = std::env::var("ARISTA_PORT")
+        .or_else(|_| std::env::var("MURDERBOT_PORT"))
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(8800);
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let url = format!("http://{}", addr);
+
+    // Bind first: if Arista Bot is already running in background, just open the dashboard and exit cleanly
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(l) => l,
+        Err(_) => {
+            if !args.iter().any(|a| a == "--no-browser") {
+                open_browser_silent(&url);
+            }
+            return Ok(());
+        }
+    };
 
     let ocr_script = repo_root.join("ocr_daemon.py");
     let temp_dir = repo_root.join(".rust_tmp");
@@ -89,7 +145,7 @@ async fn main() -> anyhow::Result<()> {
         .ok()
         .map(PathBuf::from);
 
-    let ocr = OcrWorker::new(python_bin, ocr_script, temp_dir);
+    let ocr = OcrWorker::new(python_bin.clone(), ocr_script.clone(), temp_dir);
     let engine = BotEngine::new(
         store_path,
         templates_dir,
@@ -97,7 +153,6 @@ async fn main() -> anyhow::Result<()> {
         pandora_import.as_deref(),
     );
 
-    let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--live") {
         let mut st = engine.state.write().await;
         st.config.dry_run = false;
@@ -115,6 +170,15 @@ async fn main() -> anyhow::Result<()> {
                 r.started_at = Some(now);
             }
         }
+    }
+
+    let mode_lbl = if engine.state.read().await.config.dry_run { "DRY-RUN" } else { "LIVE" };
+    engine.log("SISTEMA", format!("✔ Arista Bot iniciado en {} (modo {})", url, mode_lbl)).await;
+    if !ocr_script.is_file() {
+        engine.log("SISTEMA", format!("❌ No se encuentra ocr_daemon.py en {:?}", ocr_script)).await;
+    }
+    if !python_bin.is_file() {
+        engine.log("SISTEMA", format!("⚠ Python OCR no encontrado en {:?} (usando PATH)", python_bin)).await;
     }
 
     engine.clone().spawn_scheduler();
@@ -137,14 +201,19 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/recortar", post(api_recortar))
         .with_state(engine);
 
-    let port: u16 = std::env::var("MURDERBOT_PORT")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(8800);
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    println!("Arista Bot Control Center (Rust) running at http://{}", addr);
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    axum::serve(listener, app).await?;
+    if !args.iter().any(|a| a == "--no-browser") {
+        open_browser_silent(&url);
+    }
+    if let Err(e) = axum::serve(listener, app).await {
+        let ts = Local::now().format("%Y-%m-%d %H:%M:%S");
+        let line = format!("[{}] [SISTEMA] ❌ Error servidor HTTP: {}\n", ts, e);
+        let _ = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log_file)
+            .and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
+        return Err(e.into());
+    }
     Ok(())
 }
 

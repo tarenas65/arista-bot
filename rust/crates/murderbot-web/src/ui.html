@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -280,51 +280,55 @@
     </div>
   </div>
   <nav class="ant-menu">
-    <div class="ant-menu-grp">Control</div>
-    <button class="ant-menu-item active" onclick="goPage('overview', this)"><span>Overview · Cuentas</span><span class="ant-badge-cnt" id="nbAccs">0</span></button>
-    <button class="ant-menu-item" onclick="goPage('empire', this)"><span>Imperio · Recursos y Escudos</span><span class="ant-badge-cnt" id="nbShields">0</span></button>
-    <div class="ant-menu-grp">Operaciones</div>
-    <button class="ant-menu-item" onclick="goPage('rallies', this)"><span>Gestión de Rallies</span><span class="ant-badge-cnt" id="nbRallies">0</span></button>
-    <button class="ant-menu-item" onclick="goPage('bosses', this)"><span>Caza de Jefes & Setter</span><span class="ant-badge-cnt" id="nbBosses">0</span></button>
-    <button class="ant-menu-item" onclick="goPage('defense', this)"><span>Escudos, Granja y T1</span><span class="ant-badge-cnt">24/7</span></button>
-    <div class="ant-menu-grp">Sistema</div>
-    <button class="ant-menu-item" onclick="goPage('templates', this)"><span>Plantillas (540×960)</span></button>
-    <button class="ant-menu-item" onclick="goPage('logs', this)"><span>Logs en Tiempo Real</span><span class="ant-badge-cnt" id="nbLogs">0</span></button>
+    <div class="ant-menu-grp" data-i18n="grp_control">Control</div>
+    <button class="ant-menu-item active" onclick="goPage('overview', this)"><span data-i18n="nav_overview">Overview · Accounts</span><span class="ant-badge-cnt" id="nbAccs">0</span></button>
+    <button class="ant-menu-item" onclick="goPage('empire', this)"><span data-i18n="nav_empire">Empire · Resources &amp; Shields</span><span class="ant-badge-cnt" id="nbShields">0</span></button>
+    <div class="ant-menu-grp" data-i18n="grp_ops">Operations</div>
+    <button class="ant-menu-item" onclick="goPage('rallies', this)"><span data-i18n="nav_rallies">Rally Management</span><span class="ant-badge-cnt" id="nbRallies">0</span></button>
+    <button class="ant-menu-item" onclick="goPage('bosses', this)"><span data-i18n="nav_bosses">Boss Hunt &amp; Setter</span><span class="ant-badge-cnt" id="nbBosses">0</span></button>
+    <button class="ant-menu-item" onclick="goPage('defense', this)"><span data-i18n="nav_defense">Shields, Farm &amp; T1</span><span class="ant-badge-cnt">24/7</span></button>
+    <div class="ant-menu-grp" data-i18n="grp_sys">System</div>
+    <button class="ant-menu-item" onclick="goPage('templates', this)"><span data-i18n="nav_templates">Templates (540×960)</span></button>
+    <button class="ant-menu-item" onclick="goPage('logs', this)"><span data-i18n="nav_logs">Live Logs</span><span class="ant-badge-cnt" id="nbLogs">0</span></button>
   </nav>
   <div class="ant-sider-foot">
     <div class="flex-row" style="justify-content:space-between">
-      <span style="color:var(--ant-text-sec)">Modo Motor</span>
+      <span style="color:var(--ant-text-sec)" data-i18n="sider_mode">Engine Mode</span>
       <span id="sideModeTag" class="ant-tag ant-tag-gold ant-tag-click" onclick="toggleDryRun()">DRY-RUN</span>
     </div>
     <div class="flex-row" style="justify-content:space-between">
-      <span style="color:var(--ant-text-sec)">Protección SvS</span>
-      <span id="sideSvsTag" class="ant-tag ant-tag-blue ant-tag-click" onclick="toggleSvs()">SvS ON</span>
+      <span style="color:var(--ant-text-sec)" data-i18n="sider_svs">SvS Protection</span>
+      <span id="sideSvsTag" class="ant-tag ant-tag-blue ant-tag-click" onclick="toggleSvs()">🛡 SvS ON</span>
     </div>
-    <div style="font-size:11px;color:var(--ant-success)">✓ GEM-SAFE · Humanizado</div>
+    <div style="font-size:11px;color:var(--ant-success)" data-i18n="sider_safe">✓ GEM-SAFE · Humanized</div>
   </div>
 </aside>
 
 <div class="ant-layout">
   <header class="ant-header">
     <div class="ant-header-left">
-      <h1 class="ant-page-title" id="pageTitle">Overview · Cuentas</h1>
+      <h1 class="ant-page-title" id="pageTitle">Overview · Accounts</h1>
       <span class="ant-tag ant-tag-blue" id="hdrUptime">⏱ 0m 00s</span>
     </div>
     <div class="ant-header-right">
-      <button class="ant-btn ant-btn-sm" onclick="detectar()">↻ Actualizar capturas</button>
-      <button class="ant-btn ant-btn-success ant-btn-sm" onclick="todas('iniciar')">▶ Iniciar todas</button>
-      <button class="ant-btn ant-btn-danger ant-btn-sm" onclick="todas('detener')">■ Detener todas</button>
+      <select id="uiLangSel" onchange="setUiLang(this.value)" title="Dashboard Language" style="height:26px;font-size:12px">
+        <option value="en">🇬🇧 English</option>
+        <option value="es">🇪🇸 Español</option>
+      </select>
+      <button class="ant-btn ant-btn-sm" onclick="detectar()" data-i18n="btn_refresh">↻ Refresh captures</button>
+      <button class="ant-btn ant-btn-success ant-btn-sm" onclick="todas('iniciar')" data-i18n="btn_start_all">▶ Start all</button>
+      <button class="ant-btn ant-btn-danger ant-btn-sm" onclick="todas('detener')" data-i18n="btn_stop_all">■ Stop all</button>
     </div>
   </header>
 
   <main class="ant-content">
     <!-- Top KPI Statistics -->
     <section class="ant-stat-row">
-      <div class="ant-stat-card"><div class="ant-stat-title">Instancias Online</div><div class="ant-stat-val" id="kOnline">—</div></div>
-      <div class="ant-stat-card"><div class="ant-stat-title">Cuentas Activas</div><div class="ant-stat-val" id="kRunning" style="color:var(--ant-success)">0</div></div>
-      <div class="ant-stat-card"><div class="ant-stat-title">Rallies Hoy</div><div class="ant-stat-val" id="kRallies" style="color:var(--ant-primary-hover)">0</div></div>
-      <div class="ant-stat-card"><div class="ant-stat-title">Jefes Cazados</div><div class="ant-stat-val" id="kBosses" style="color:var(--ant-purple)">0</div></div>
-      <div class="ant-stat-card"><div class="ant-stat-title">Burbujas &lt; 6h</div><div class="ant-stat-val" id="kLowShield" style="color:var(--ant-warning)">0</div></div>
+      <div class="ant-stat-card"><div class="ant-stat-title" data-i18n="kpi_online">Online Instances</div><div class="ant-stat-val" id="kOnline">—</div></div>
+      <div class="ant-stat-card"><div class="ant-stat-title" data-i18n="kpi_active">Active Accounts</div><div class="ant-stat-val" id="kRunning" style="color:var(--ant-success)">0</div></div>
+      <div class="ant-stat-card"><div class="ant-stat-title" data-i18n="kpi_rallies">Rallies Today</div><div class="ant-stat-val" id="kRallies" style="color:var(--ant-primary-hover)">0</div></div>
+      <div class="ant-stat-card"><div class="ant-stat-title" data-i18n="kpi_bosses">Bosses Hunted</div><div class="ant-stat-val" id="kBosses" style="color:var(--ant-purple)">0</div></div>
+      <div class="ant-stat-card"><div class="ant-stat-title" data-i18n="kpi_low_shield">Shields &lt; 6h</div><div class="ant-stat-val" id="kLowShield" style="color:var(--ant-warning)">0</div></div>
     </section>
 
     <!-- PAGE 1: OVERVIEW -->
@@ -334,48 +338,48 @@
           <div class="acc-grid" id="cardsGrid"></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px">
             <div class="ant-card">
-              <div class="ant-card-head"><span>Instancias BlueStacks</span></div>
+              <div class="ant-card-head"><span data-i18n="card_bs">BlueStacks Instances</span></div>
               <div class="ant-card-body">
                 <div class="flex-row" style="margin-bottom:10px">
-                  <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="detectar()">🔍 Detectar instancias</button>
+                  <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="detectar()" data-i18n="btn_detect">🔍 Detect instances</button>
                 </div>
                 <div class="flex-row">
-                  <input type="text" id="nNombre" placeholder="Nombre cuenta" style="flex:1;min-width:110px">
-                  <input type="number" id="nPuerto" placeholder="Puerto (5605)" style="width:110px">
-                  <button class="ant-btn ant-btn-sm" onclick="agregar()">+ Agregar</button>
+                  <input type="text" id="nNombre" data-i18n-ph="ph_acc_name" placeholder="Account name" style="flex:1;min-width:110px">
+                  <input type="number" id="nPuerto" data-i18n-ph="ph_port" placeholder="Port (5605)" style="width:110px">
+                  <button class="ant-btn ant-btn-sm" onclick="agregar()" data-i18n="btn_add">+ Add</button>
                 </div>
               </div>
             </div>
             <div class="ant-card">
-              <div class="ant-card-head"><span>Configuración General</span></div>
+              <div class="ant-card-head"><span data-i18n="card_cfg">General Settings</span></div>
               <div class="ant-card-body">
                 <div class="flex-row" style="margin-bottom:8px">
-                  <span class="field-grp">Ciclo
+                  <span class="field-grp"><span data-i18n="lbl_cycle">Cycle</span>
                     <select id="intervalo" onchange="guardarGeneral()">
-                      <option value="10">Cada 10 seg</option>
-                      <option value="15">Cada 15 seg</option>
-                      <option value="20">Cada 20 seg</option>
-                      <option value="30">Cada 30 seg</option>
-                      <option value="45">Cada 45 seg</option>
-                      <option value="60">Cada 60 seg</option>
-                      <option value="120">Cada 2 min</option>
+                      <option value="10" data-i18n="opt_10s">Every 10s</option>
+                      <option value="15" data-i18n="opt_15s">Every 15s</option>
+                      <option value="20" data-i18n="opt_20s">Every 20s</option>
+                      <option value="30" data-i18n="opt_30s">Every 30s</option>
+                      <option value="45" data-i18n="opt_45s">Every 45s</option>
+                      <option value="60" data-i18n="opt_60s">Every 60s</option>
+                      <option value="120" data-i18n="opt_120s">Every 2 min</option>
                     </select>
                   </span>
-                  <span class="field-grp">Idioma OCR
+                  <span class="field-grp"><span data-i18n="lbl_ocr_lang">OCR Language</span>
                     <select id="idiomaSel" onchange="guardarGeneral()">
-                      <option value="auto">🌐 Auto (ES/EN)</option>
-                      <option value="es">🇪🇸 Español</option>
+                      <option value="auto">🌐 Auto (EN/ES)</option>
                       <option value="en">🇬🇧 English</option>
+                      <option value="es">🇪🇸 Español</option>
                     </select>
                   </span>
                 </div>
-                <div style="font-size:12px;color:var(--ant-text-sec)">En <b>Modo SvS</b> se bloquea la recolección automáticamente para proteger tus tropas fuera de ciudad.</div>
+                <div style="font-size:12px;color:var(--ant-text-sec)" data-i18n-html="svs_hint">In <b>SvS Mode</b>, resource gathering is automatically blocked to protect troops outside your bubble.</div>
               </div>
             </div>
           </div>
         </div>
         <div class="ant-card log-sticky">
-          <div class="ant-card-head"><span>Actividad en vivo</span><span class="ant-tag ant-tag-green">Live</span></div>
+          <div class="ant-card-head"><span data-i18n="card_live_act">Live Activity</span><span class="ant-tag ant-tag-green">Live</span></div>
           <div class="ant-card-body">
             <div class="log-list" id="miniLogs"></div>
           </div>
@@ -387,16 +391,16 @@
     <section id="page-empire" class="page">
       <div class="ant-card">
         <div class="ant-card-head">
-          <span>Vista Global del Imperio — Coordinación de Cuentas, Burbujas y Estado</span>
-          <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="detectar()">↻ Escanear las 9 cuentas</button>
+          <span data-i18n="empire_title">Empire Overview — Account Coordination, Shields &amp; Status</span>
+          <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="detectar()" data-i18n="btn_scan_all">↻ Scan all accounts</button>
         </div>
         <div class="ant-table-wrap">
           <table class="ant-table">
             <thead>
               <tr>
-                <th>Cuenta</th><th>Rol</th><th>Estado</th><th>Pantalla Actual</th>
-                <th>Burbuja (Truce)</th><th>Modo Activo</th><th>Rallies / Jefes / Recolec.</th>
-                <th>Entrenar T1</th><th>Lectura OCR reciente</th><th>Acción</th>
+                <th data-i18n="th_account">Account</th><th data-i18n="th_role">Role</th><th data-i18n="th_status">Status</th><th data-i18n="th_screen">Current Screen</th>
+                <th data-i18n="th_shield">Shield (Truce)</th><th data-i18n="th_mode">Active Mode</th><th data-i18n="th_counts">Rallies / Bosses / Gather</th>
+                <th data-i18n="th_train">Train T1</th><th data-i18n="th_ocr">Recent OCR</th><th data-i18n="th_action">Action</th>
               </tr>
             </thead>
             <tbody id="empireTable"></tbody>
@@ -409,12 +413,12 @@
     <section id="page-rallies" class="page">
       <div class="ant-card">
         <div class="ant-card-head">
-          <span>Gestión de Rallies · Auto-Join Multicuenta</span>
-          <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="aplicarGranjas()">Aplicar plantilla a todas las Granjas</button>
+          <span data-i18n="rallies_title">Rally Management · Multi-Account Auto-Join</span>
+          <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="aplicarGranjas()" data-i18n="btn_apply_farms">Apply template to all Farms</button>
         </div>
         <div class="ant-card-body" style="border-bottom:1px solid var(--ant-border-sec);background:var(--ant-bg-sider)">
           <div class="flex-row" style="align-items:flex-end;gap:14px">
-            <span class="field-grp">Preset Granjas
+            <span class="field-grp"><span data-i18n="lbl_farm_preset">Farm Preset</span>
               <select id="tplPreset">
                 <option value="1">Preset 1 (I)</option><option value="2">Preset 2 (II)</option>
                 <option value="3">Preset 3 (III)</option><option value="4">Preset 4 (IV)</option>
@@ -422,31 +426,31 @@
                 <option value="7">Preset 7 (VII)</option><option value="8">Preset 8 (VIII)</option>
               </select>
             </span>
-            <span class="field-grp">Marchas / vuelta
+            <span class="field-grp"><span data-i18n="lbl_marches_cycle">Marches / cycle</span>
               <select id="tplMax">
-                <option value="1">1 marcha</option><option value="2">2 marchas</option><option value="3">3 marchas</option>
-                <option value="4">4 marchas</option><option value="5">5 marchas</option><option value="6">6 marchas</option>
-                <option value="8">8 marchas</option><option value="10" selected>10 marchas</option><option value="15">15 marchas</option>
+                <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                <option value="8">8</option><option value="10" selected>10</option><option value="15">15</option>
               </select>
             </span>
-            <span class="field-grp">Reserva libre
+            <span class="field-grp"><span data-i18n="lbl_free_reserve">Free reserve</span>
               <select id="tplRes">
-                <option value="0" selected>0 (Sin reserva)</option><option value="1">1 marcha</option>
-                <option value="2">2 marchas</option><option value="3">3 marchas</option><option value="4">4 marchas</option>
+                <option value="0" selected>0</option><option value="1">1</option>
+                <option value="2">2</option><option value="3">3</option><option value="4">4</option>
               </select>
             </span>
-            <span class="field-grp">Tropa T1
-              <select id="tplT1"><option>Caballo 1</option><option>Arquero 1</option><option>Terrestre 1</option></select>
+            <span class="field-grp"><span data-i18n="lbl_t1_troop">T1 Troop</span>
+              <select id="tplT1"><option value="Caballo 1">Mounted T1</option><option value="Arquero 1">Ranged T1</option><option value="Terrestre 1">Ground T1</option></select>
             </span>
             <label style="display:inline-flex;align-items:center;gap:6px;height:30px;font-size:12px;cursor:pointer">
-              <input type="checkbox" id="tplSolo" checked> Solo Jefes
+              <input type="checkbox" id="tplSolo" checked> <span data-i18n="lbl_bosses_only">Bosses Only</span>
             </label>
           </div>
         </div>
         <div class="ant-table-wrap">
           <table class="ant-table">
             <thead>
-              <tr><th>Cuenta</th><th>Rol</th><th>Auto-Join</th><th>Preset</th><th>Por vuelta</th><th>Reserva</th><th>Tropa T1</th><th>Solo Jefes</th><th>Hoy / Total</th></tr>
+              <tr><th data-i18n="th_account">Account</th><th data-i18n="th_role">Role</th><th>Auto-Join</th><th>Preset</th><th data-i18n="th_per_cycle">Per cycle</th><th data-i18n="th_reserve">Reserve</th><th data-i18n="lbl_t1_troop">T1 Troop</th><th data-i18n="lbl_bosses_only">Bosses Only</th><th data-i18n="th_today_total">Today / Total</th></tr>
             </thead>
             <tbody id="rallyTable"></tbody>
           </table>
@@ -457,11 +461,11 @@
     <!-- PAGE 4: BOSSES -->
     <section id="page-bosses" class="page">
       <div class="ant-card">
-        <div class="ant-card-head"><span>Caza de Jefes & Auto-Setter (cualquier instancia cerca de la Alianza)</span></div>
+        <div class="ant-card-head"><span data-i18n="bosses_title">Boss Hunting &amp; Auto-Setter (any instance near Alliance Hive)</span></div>
         <div class="ant-table-wrap">
           <table class="ant-table">
             <thead>
-              <tr><th>Cuenta</th><th>Rol</th><th>Activo</th><th>Modo</th><th>Timer Rally</th><th>Preset</th><th>Radio Alianza</th><th>Hive X / Y</th><th>Reserva Estamina</th><th>Cazados</th></tr>
+              <tr><th data-i18n="th_account">Account</th><th data-i18n="th_role">Role</th><th data-i18n="th_enabled">Enabled</th><th data-i18n="th_mode_short">Mode</th><th data-i18n="th_rally_timer">Rally Timer</th><th>Preset</th><th data-i18n="th_hive_radius">Hive Radius</th><th>Hive X / Y</th><th data-i18n="th_stam_res">Stamina Reserve</th><th data-i18n="th_hunted">Hunted</th></tr>
             </thead>
             <tbody id="bossTable"></tbody>
           </table>
@@ -472,11 +476,11 @@
     <!-- PAGE 5: DEFENSE, GATHER & T1 -->
     <section id="page-defense" class="page">
       <div class="ant-card">
-        <div class="ant-card-head"><span>Escudos (Auto-Shield), Recolección, Estamina, Diarias y Entrenamiento T1</span></div>
+        <div class="ant-card-head"><span data-i18n="defense_title">Auto-Shield, Gathering, Stamina, Dailies &amp; T1 Training</span></div>
         <div class="ant-table-wrap">
           <table class="ant-table">
             <thead>
-              <tr><th>Cuenta</th><th>Burbuja</th><th>Auto-Shield</th><th>Tipo</th><th>Renovar (&lt;h)</th><th>Recolectar</th><th>Estamina (%)</th><th>Ayuda</th><th>Diarias</th><th>Entrenar T1</th></tr>
+              <tr><th data-i18n="th_account">Account</th><th data-i18n="th_bubble">Bubble</th><th>Auto-Shield</th><th data-i18n="th_type">Type</th><th data-i18n="th_renew">Renew (&lt;h)</th><th data-i18n="th_gather">Gather</th><th data-i18n="th_stamina">Stamina (%)</th><th data-i18n="th_help">Help</th><th data-i18n="th_dailies">Dailies</th><th data-i18n="th_train">Train T1</th></tr>
             </thead>
             <tbody id="defenseTable"></tbody>
           </table>
@@ -487,15 +491,15 @@
     <!-- PAGE 6: TEMPLATES -->
     <section id="page-templates" class="page">
       <div class="ant-card">
-        <div class="ant-card-head"><span>Recortador Visual de Plantillas (540×960)</span></div>
+        <div class="ant-card-head"><span data-i18n="tpl_title">Visual Template Cropper (540×960)</span></div>
         <div class="ant-card-body">
           <div class="flex-row">
             <select id="pCuenta" onchange="cargarCapturaTpl()"></select>
-            <input type="text" id="pNombre" placeholder="Nombre plantilla (ej: btn_rally_5m)" style="width:220px">
-            <button class="ant-btn ant-btn-primary ant-btn-sm" id="pGuardar" onclick="guardarRecorte()" disabled>Guardar recorte</button>
+            <input type="text" id="pNombre" data-i18n-ph="ph_tpl_name" placeholder="Template name (e.g. btn_rally_5m)" style="width:220px">
+            <button class="ant-btn ant-btn-primary ant-btn-sm" id="pGuardar" onclick="guardarRecorte()" disabled data-i18n="btn_save_crop">Save crop</button>
           </div>
           <div class="lienzo" id="lienzo">
-            <img id="pImg" alt="captura" draggable="false">
+            <img id="pImg" alt="capture" draggable="false">
             <div class="sel-rect" id="selRect"></div>
           </div>
         </div>
@@ -506,13 +510,13 @@
     <section id="page-logs" class="page">
       <div class="ant-card">
         <div class="ant-card-head">
-          <span>Consola de Logs en Tiempo Real</span>
+          <span data-i18n="logs_title">Live Log Console</span>
           <div class="flex-row">
-            <select id="logFilterAcc" onchange="renderLogs()"><option value="">Todas las cuentas</option></select>
+            <select id="logFilterAcc" onchange="renderLogs()"><option value="" data-i18n="opt_all_accs">All accounts</option></select>
             <select id="logFilterType" onchange="renderLogs()">
-              <option value="">Todos los niveles</option>
-              <option value="ok">✔ Hecho</option>
-              <option value="warn">⚠ Avisos</option>
+              <option value="" data-i18n="opt_all_lvls">All levels</option>
+              <option value="ok" data-i18n="opt_ok">✔ Done</option>
+              <option value="warn" data-i18n="opt_warn">⚠ Warnings</option>
             </select>
           </div>
         </div>
@@ -532,22 +536,162 @@ const post = (u, d) => fetch(u, {method:"POST", headers:{"Content-Type":"applica
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display="none",2800); }
 
-const ROLE_LABELS = {
-  main: "👑 Principal", rally_setter: "🐉 Setter Jefes", farm: "🌾 Granja Rally",
-  gatherer: "⛏ Recolector", trainer: "🐎 Entrenador T1", custom: "⚙ Personalizado"
+const I18N = {
+  en: {
+    grp_control: "Control", grp_ops: "Operations", grp_sys: "System",
+    nav_overview: "Overview · Accounts", nav_empire: "Empire · Resources & Shields",
+    nav_rallies: "Rally Management", nav_bosses: "Boss Hunt & Setter",
+    nav_defense: "Shields, Farm & T1", nav_templates: "Templates (540×960)", nav_logs: "Live Logs",
+    sider_mode: "Engine Mode", sider_svs: "SvS Protection", sider_safe: "✓ GEM-SAFE · Humanized",
+    btn_refresh: "↻ Refresh captures", btn_start_all: "▶ Start all", btn_stop_all: "■ Stop all",
+    kpi_online: "Online Instances", kpi_active: "Active Accounts", kpi_rallies: "Rallies Today",
+    kpi_bosses: "Bosses Hunted", kpi_low_shield: "Shields < 6h",
+    card_bs: "BlueStacks Instances", btn_detect: "🔍 Detect instances", ph_acc_name: "Account name",
+    ph_port: "Port (5605)", btn_add: "+ Add", card_cfg: "General Settings", lbl_cycle: "Cycle",
+    opt_10s: "Every 10s", opt_15s: "Every 15s", opt_20s: "Every 20s", opt_30s: "Every 30s",
+    opt_45s: "Every 45s", opt_60s: "Every 60s", opt_120s: "Every 2 min",
+    lbl_ocr_lang: "OCR Language",
+    svs_hint: "In <b>SvS Mode</b>, resource gathering is automatically blocked to protect troops outside your bubble.",
+    card_live_act: "Live Activity",
+    empire_title: "Empire Overview — Account Coordination, Shields & Status", btn_scan_all: "↻ Scan all accounts",
+    th_account: "Account", th_role: "Role", th_status: "Status", th_screen: "Current Screen",
+    th_shield: "Shield (Truce)", th_mode: "Active Mode", th_counts: "Rallies / Bosses / Gather",
+    th_train: "Train T1", th_ocr: "Recent OCR", th_action: "Action",
+    rallies_title: "Rally Management · Multi-Account Auto-Join", btn_apply_farms: "Apply template to all Farms",
+    lbl_farm_preset: "Farm Preset", lbl_marches_cycle: "Marches / cycle", lbl_free_reserve: "Free reserve",
+    lbl_t1_troop: "T1 Troop", lbl_bosses_only: "Bosses Only",
+    th_per_cycle: "Per cycle", th_reserve: "Reserve", th_today_total: "Today / Total",
+    bosses_title: "Boss Hunting & Auto-Setter (any instance near Alliance Hive)",
+    th_enabled: "Enabled", th_mode_short: "Mode", th_rally_timer: "Rally Timer",
+    th_hive_radius: "Hive Radius", th_stam_res: "Stamina Reserve", th_hunted: "Hunted",
+    defense_title: "Auto-Shield, Gathering, Stamina, Dailies & T1 Training",
+    th_bubble: "Bubble", th_type: "Type", th_renew: "Renew (<h)", th_gather: "Gather",
+    th_stamina: "Stamina (%)", th_help: "Help", th_dailies: "Dailies",
+    tpl_title: "Visual Template Cropper (540×960)", ph_tpl_name: "Template name (e.g. btn_rally_5m)",
+    btn_save_crop: "Save crop", logs_title: "Live Log Console",
+    opt_all_accs: "All accounts", opt_all_lvls: "All levels", opt_ok: "✔ Done", opt_warn: "⚠ Warnings",
+    page_overview: "Overview · Accounts", page_empire: "Empire · Resources, Shields & Coordination",
+    page_rallies: "Rally Management · Auto-Join", page_bosses: "Boss Hunting & Auto-Setter",
+    page_defense: "Shields, Gathering, Stamina & T1", page_templates: "Templates (540×960)", page_logs: "Live Logs",
+    role_main: "👑 Main", role_rally_setter: "🐉 Rally Setter", role_farm: "🌾 Rally Farm",
+    role_gatherer: "⛏ Gatherer", role_trainer: "🐎 T1 Trainer", role_custom: "⚙ Custom",
+    task_rally: "Rallies", task_boss_hunt: "Bosses", task_recolectar: "Gather", task_escudo: "Shield",
+    task_estamina: "Stamina", task_ayuda: "Help", task_diarias: "Dailies", task_recaudar: "Levy",
+    task_belleza: "Beauty", task_entrenar: "Train T1", task_mercado: "Market 💎", task_cofres: "Chests", task_ruleta: "Wheel",
+    seg_rallies: "⚔ Rallies", seg_bosses: "🐉 Bosses", seg_gather: "⛏ Gather",
+    mk_rallies: "Rallies", mk_bosses: "Bosses", mk_gather: "Gather", mk_active: "Uptime",
+    btn_start: "▶ Start", btn_stop: "■ Stop", btn_settings: "⚙ Settings", btn_read: "↻ Read",
+    opt_create_rally: "Create Rally", opt_solo: "Solo",
+    sh_8h: "8h (Item)", sh_24h: "24h (Item)", sh_3d: "3 days (💎)", sh_7d: "7 days (💎)",
+    t1_horse: "Mounted T1", t1_archer: "Ranged T1", t1_ground: "Ground T1",
+    ed_enabled: "Task enabled", ed_goal: "Mounted goal", ed_batch: "Per batch", ed_cycles: "Max cycles",
+    ed_wood: "Wood", ed_food: "Food", ed_batches: "Batches", ed_gem_cap: "Gem cap",
+    ed_other_hint: "Settings managed in the corresponding tab.", ed_save: "Save settings", ed_cancel: "Cancel",
+    no_activity: "No activity yet", no_events: "No events match this filter",
+    t_saved: "Setting saved", t_all_saved: "Settings saved", t_on: "enabled", t_off: "disabled",
+    t_confirm_market: "Buying stamina SPENDS GEMS. Enable anyway?",
+    t_applied_farms: "Template applied to {n} farm(s)", t_mode: "Mode: ", t_role: "Role: ",
+    t_started_all: "All accounts started", t_stopped_all: "All accounts stopped",
+    t_scanning: "Scanning instances...", t_enter_name_port: "Enter account name and port",
+    t_cfg_saved: "Configuration saved", t_tpl_saved: "✔ Template saved",
+    unit_march: "march", unit_marches: "marches", unit_none: "0 (None)", unit_free: "free",
+    unit_tiles: "tiles", unit_very_close: "Very close", unit_close: "Close", unit_all: "All",
+    unit_no_res: "0 (No reserve)", unit_stam: "stam.", unit_hour: "hour", unit_hours: "hours",
+  },
+  es: {
+    grp_control: "Control", grp_ops: "Operaciones", grp_sys: "Sistema",
+    nav_overview: "Overview · Cuentas", nav_empire: "Imperio · Recursos y Escudos",
+    nav_rallies: "Gestión de Rallies", nav_bosses: "Caza de Jefes & Setter",
+    nav_defense: "Escudos, Granja y T1", nav_templates: "Plantillas (540×960)", nav_logs: "Logs en Tiempo Real",
+    sider_mode: "Modo Motor", sider_svs: "Protección SvS", sider_safe: "✓ GEM-SAFE · Humanizado",
+    btn_refresh: "↻ Actualizar capturas", btn_start_all: "▶ Iniciar todas", btn_stop_all: "■ Detener todas",
+    kpi_online: "Instancias Online", kpi_active: "Cuentas Activas", kpi_rallies: "Rallies Hoy",
+    kpi_bosses: "Jefes Cazados", kpi_low_shield: "Burbujas < 6h",
+    card_bs: "Instancias BlueStacks", btn_detect: "🔍 Detectar instancias", ph_acc_name: "Nombre cuenta",
+    ph_port: "Puerto (5605)", btn_add: "+ Agregar", card_cfg: "Configuración General", lbl_cycle: "Ciclo",
+    opt_10s: "Cada 10 seg", opt_15s: "Cada 15 seg", opt_20s: "Cada 20 seg", opt_30s: "Cada 30 seg",
+    opt_45s: "Cada 45 seg", opt_60s: "Cada 60 seg", opt_120s: "Cada 2 min",
+    lbl_ocr_lang: "Idioma OCR",
+    svs_hint: "En <b>Modo SvS</b> se bloquea la recolección automáticamente para proteger tus tropas fuera de ciudad.",
+    card_live_act: "Actividad en vivo",
+    empire_title: "Vista Global del Imperio — Coordinación de Cuentas, Burbujas y Estado", btn_scan_all: "↻ Escanear cuentas",
+    th_account: "Cuenta", th_role: "Rol", th_status: "Estado", th_screen: "Pantalla Actual",
+    th_shield: "Burbuja (Truce)", th_mode: "Modo Activo", th_counts: "Rallies / Jefes / Recolec.",
+    th_train: "Entrenar T1", th_ocr: "Lectura OCR reciente", th_action: "Acción",
+    rallies_title: "Gestión de Rallies · Auto-Join Multicuenta", btn_apply_farms: "Aplicar plantilla a todas las Granjas",
+    lbl_farm_preset: "Preset Granjas", lbl_marches_cycle: "Marchas / vuelta", lbl_free_reserve: "Reserva libre",
+    lbl_t1_troop: "Tropa T1", lbl_bosses_only: "Solo Jefes",
+    th_per_cycle: "Por vuelta", th_reserve: "Reserva", th_today_total: "Hoy / Total",
+    bosses_title: "Caza de Jefes & Auto-Setter (cualquier instancia cerca de la Alianza)",
+    th_enabled: "Activo", th_mode_short: "Modo", th_rally_timer: "Timer Rally",
+    th_hive_radius: "Radio Alianza", th_stam_res: "Reserva Estamina", th_hunted: "Cazados",
+    defense_title: "Escudos (Auto-Shield), Recolección, Estamina, Diarias y Entrenamiento T1",
+    th_bubble: "Burbuja", th_type: "Tipo", th_renew: "Renovar (<h)", th_gather: "Recolectar",
+    th_stamina: "Estamina (%)", th_help: "Ayuda", th_dailies: "Diarias",
+    tpl_title: "Recortador Visual de Plantillas (540×960)", ph_tpl_name: "Nombre plantilla (ej: btn_rally_5m)",
+    btn_save_crop: "Guardar recorte", logs_title: "Consola de Logs en Tiempo Real",
+    opt_all_accs: "Todas las cuentas", opt_all_lvls: "Todos los niveles", opt_ok: "✔ Hecho", opt_warn: "⚠ Avisos",
+    page_overview: "Overview · Cuentas", page_empire: "Imperio · Recursos, Escudos y Coordinación",
+    page_rallies: "Gestión de Rallies · Auto-Join", page_bosses: "Caza de Jefes & Auto-Setter",
+    page_defense: "Escudos, Recolección, Estamina y T1", page_templates: "Plantillas (540×960)", page_logs: "Logs en Tiempo Real",
+    role_main: "👑 Principal", role_rally_setter: "🐉 Setter Jefes", role_farm: "🌾 Granja Rally",
+    role_gatherer: "⛏ Recolector", role_trainer: "🐎 Entrenador T1", role_custom: "⚙ Personalizado",
+    task_rally: "Rallies", task_boss_hunt: "Jefes", task_recolectar: "Recolectar", task_escudo: "Escudo",
+    task_estamina: "Estamina", task_ayuda: "Ayuda", task_diarias: "Diarias", task_recaudar: "Recaudar",
+    task_belleza: "Belleza", task_entrenar: "Entrenar T1", task_mercado: "Mercado 💎", task_cofres: "Cofres", task_ruleta: "Ruleta",
+    seg_rallies: "⚔ Rallies", seg_bosses: "🐉 Jefes", seg_gather: "⛏ Recolec.",
+    mk_rallies: "Rallies", mk_bosses: "Jefes", mk_gather: "Recolec.", mk_active: "Activo",
+    btn_start: "▶ Iniciar", btn_stop: "■ Detener", btn_settings: "⚙ Ajustes", btn_read: "↻ Leer",
+    opt_create_rally: "Crear Rally", opt_solo: "Solo",
+    sh_8h: "8h (Objeto)", sh_24h: "24h (Objeto)", sh_3d: "3 días (💎)", sh_7d: "7 días (💎)",
+    t1_horse: "Caballo 1", t1_archer: "Arquero 1", t1_ground: "Terrestre 1",
+    ed_enabled: "Tarea activada", ed_goal: "Meta caballos", ed_batch: "Por tanda", ed_cycles: "Max ciclos",
+    ed_wood: "Madera", ed_food: "Comida", ed_batches: "Tandas", ed_gem_cap: "Tope gemas",
+    ed_other_hint: "Configuración activa en pestaña correspondiente.", ed_save: "Guardar ajustes", ed_cancel: "Cancelar",
+    no_activity: "Sin actividad todavía", no_events: "Sin eventos con ese filtro",
+    t_saved: "Ajuste guardado", t_all_saved: "Ajustes guardados", t_on: "activada", t_off: "apagada",
+    t_confirm_market: "Comprar estamina GASTA GEMAS. ¿Activar?",
+    t_applied_farms: "Plantilla aplicada a {n} granja(s)", t_mode: "Modo: ", t_role: "Rol: ",
+    t_started_all: "Todas iniciadas", t_stopped_all: "Todas detenidas",
+    t_scanning: "Escaneando instancias...", t_enter_name_port: "Introduce nombre y puerto",
+    t_cfg_saved: "Configuración guardada", t_tpl_saved: "✔ Plantilla guardada",
+    unit_march: "marcha", unit_marches: "marchas", unit_none: "0 (Ninguna)", unit_free: "libre",
+    unit_tiles: "tiles", unit_very_close: "Muy cerca", unit_close: "Cerca", unit_all: "Todo",
+    unit_no_res: "0 (Sin reserva)", unit_stam: "estam.", unit_hour: "hora", unit_hours: "horas",
+  }
 };
-const TASK_META = [
-  ["rally","Rallies"], ["boss_hunt","Jefes"], ["recolectar","Recolectar"],
-  ["escudo","Escudo"], ["estamina","Estamina"], ["ayuda","Ayuda"],
-  ["diarias","Diarias"], ["recaudar","Recaudar"], ["belleza","Belleza"],
-  ["entrenar","Entrenar T1"], ["mercado","Mercado 💎"], ["cofres","Cofres"], ["ruleta","Ruleta"]
-];
+
+let UI_LANG = localStorage.getItem("arista_lang") || "en";
+if (!I18N[UI_LANG]) UI_LANG = "en";
+const t = k => (I18N[UI_LANG] && I18N[UI_LANG][k]) || I18N.en[k] || k;
+
+function roleLabel(r) { return t("role_" + r); }
+function taskLabel(k) { return t("task_" + k); }
+const ROLE_KEYS = ["main","rally_setter","farm","gatherer","trainer","custom"];
+const TASK_KEYS = ["rally","boss_hunt","recolectar","escudo","estamina","ayuda","diarias","recaudar","belleza","entrenar","mercado","cofres","ruleta"];
 const QUICK_PILLS = ["estamina","diarias","ayuda","ruleta","belleza","recaudar","entrenar","mercado","cofres","escudo"];
-const PAGE_TITLES = {
-  overview: "Overview · Cuentas", empire: "Imperio · Recursos, Escudos y Coordinación",
-  rallies: "Gestión de Rallies · Auto-Join", bosses: "Caza de Jefes & Auto-Setter",
-  defense: "Escudos, Recolección, Estamina y T1", templates: "Plantillas (540×960)", logs: "Logs en Tiempo Real"
-};
+
+function applyStaticI18n() {
+  document.documentElement.lang = UI_LANG;
+  $("#uiLangSel").value = UI_LANG;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  $("#pageTitle").textContent = t("page_" + CURRENT_PAGE);
+  const t1Sel = $("#tplT1");
+  if (t1Sel) {
+    const cur = t1Sel.value;
+    t1Sel.innerHTML = `<option value="Caballo 1">${t("t1_horse")}</option><option value="Arquero 1">${t("t1_archer")}</option><option value="Terrestre 1">${t("t1_ground")}</option>`;
+    if (cur) t1Sel.value = cur;
+  }
+}
+
+function setUiLang(lang) {
+  UI_LANG = I18N[lang] ? lang : "en";
+  localStorage.setItem("arista_lang", UI_LANG);
+  applyStaticI18n();
+  if (STATE) renderAll();
+}
 
 let STATE = null, CURRENT_PAGE = "overview", editId = null, draft = null, tabKey = "rally", cfgLoaded = false;
 
@@ -560,7 +704,7 @@ function goPage(name, btn) {
   $("#page-" + name).classList.add("active");
   document.querySelectorAll(".ant-menu-item").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
-  $("#pageTitle").textContent = PAGE_TITLES[name] || "Arista Bot";
+  $("#pageTitle").textContent = t("page_" + name);
   if (name === "templates") cargarCapturaTpl();
   renderAll();
 }
@@ -632,7 +776,7 @@ function renderOverview(insts) {
         <span class="dot ${r.desconectada ? "err" : (a.corriendo ? "on" : "")}"></span>
         <span class="acc-name" title="${esc(a.nombre)}">${esc(a.nombre)}</span>
         <select onchange="cambiarRol('${a.id}', this.value)" style="height:24px;font-size:11px">
-          ${Object.entries(ROLE_LABELS).map(([k,v]) => `<option value="${k}" ${a.rol===k?"selected":""}>${v}</option>`).join("")}
+          ${ROLE_KEYS.map(k => `<option value="${k}" ${a.rol===k?"selected":""}>${roleLabel(k)}</option>`).join("")}
         </select>
       </div>
       <div class="shot-box">
@@ -642,29 +786,28 @@ function renderOverview(insts) {
       </div>
       <div class="acc-body">
         <div class="ant-segmented">
-          <button class="ant-seg-btn ${a.modo==='rally'?'active':''}" onclick="cambiarModo('${a.id}','${a.modo==='rally'?'ninguno':'rally'}')">⚔ Rallies</button>
-          <button class="ant-seg-btn ${a.modo==='jefes'?'active':''}" onclick="cambiarModo('${a.id}','${a.modo==='jefes'?'ninguno':'jefes'}')">🐉 Jefes</button>
-          <button class="ant-seg-btn ${a.modo==='recolectar'?'active':''}" onclick="cambiarModo('${a.id}','${a.modo==='recolectar'?'ninguno':'recolectar'}')">⛏ Recolec.</button>
+          <button class="ant-seg-btn ${a.modo==='rally'?'active':''}" onclick="cambiarModo('${a.id}','${a.modo==='rally'?'ninguno':'rally'}')">${t("seg_rallies")}</button>
+          <button class="ant-seg-btn ${a.modo==='jefes'?'active':''}" onclick="cambiarModo('${a.id}','${a.modo==='jefes'?'ninguno':'jefes'}')">${t("seg_bosses")}</button>
+          <button class="ant-seg-btn ${a.modo==='recolectar'?'active':''}" onclick="cambiarModo('${a.id}','${a.modo==='recolectar'?'ninguno':'recolectar'}')">${t("seg_gather")}</button>
         </div>
         <div class="mini-kpis">
-          <div class="mini-kpi"><span>Rallies</span><b>${r.rallies_hoy||0}</b></div>
-          <div class="mini-kpi"><span>Jefes</span><b>${r.jefes_hoy||0}</b></div>
-          <div class="mini-kpi"><span>Recolec.</span><b>${r.recolec_hoy||0}</b></div>
-          <div class="mini-kpi"><span>Activo</span><b>${a.corriendo ? dur(r.activo_seg) : "—"}</b></div>
+          <div class="mini-kpi"><span>${t("mk_rallies")}</span><b>${r.rallies_hoy||0}</b></div>
+          <div class="mini-kpi"><span>${t("mk_bosses")}</span><b>${r.jefes_hoy||0}</b></div>
+          <div class="mini-kpi"><span>${t("mk_gather")}</span><b>${r.recolec_hoy||0}</b></div>
+          <div class="mini-kpi"><span>${t("mk_active")}</span><b>${a.corriendo ? dur(r.activo_seg) : "—"}</b></div>
         </div>
         <div class="pills">
           ${QUICK_PILLS.map(k => {
             const on = a.tareas[k] && a.tareas[k].activa;
-            const lbl = (TASK_META.find(x=>x[0]===k)||[k,k])[1];
-            return `<span class="ant-tag ant-tag-click ${on ? "ant-tag-blue" : ""}" onclick="togglePill('${a.id}','${k}')">${lbl}</span>`;
+            return `<span class="ant-tag ant-tag-click ${on ? "ant-tag-blue" : ""}" onclick="togglePill('${a.id}','${k}')">${taskLabel(k)}</span>`;
           }).join("")}
         </div>
       </div>
       <div class="acc-foot">
         ${a.corriendo
-          ? `<button class="ant-btn ant-btn-danger ant-btn-sm" style="flex:1" onclick="accion('detener','${a.id}')">■ Detener</button>`
-          : `<button class="ant-btn ant-btn-primary ant-btn-sm" style="flex:1" onclick="accion('iniciar','${a.id}')">▶ Iniciar</button>`}
-        <button class="ant-btn ant-btn-sm" onclick="abrirAjustes('${a.id}')">⚙ Ajustes</button>
+          ? `<button class="ant-btn ant-btn-danger ant-btn-sm" style="flex:1" onclick="accion('detener','${a.id}')">${t("btn_stop")}</button>`
+          : `<button class="ant-btn ant-btn-primary ant-btn-sm" style="flex:1" onclick="accion('iniciar','${a.id}')">${t("btn_start")}</button>`}
+        <button class="ant-btn ant-btn-sm" onclick="abrirAjustes('${a.id}')">${t("btn_settings")}</button>
         <button class="ant-btn ant-btn-sm" onclick="probar('${a.id}')">🔌</button>
         <span style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto}</span>
       </div>
@@ -679,7 +822,7 @@ function renderEmpire(insts) {
     const pcls = r.shield_hours !== null && r.shield_hours < 3 ? "err" : (r.shield_hours !== null && r.shield_hours < 8 ? "warn" : "");
     return `<tr>
       <td><strong>${esc(a.nombre)}</strong><div style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto} · ${esc(r.resolution)}</div></td>
-      <td><span class="ant-tag ant-tag-purple">${ROLE_LABELS[a.rol] || a.rol}</span></td>
+      <td><span class="ant-tag ant-tag-purple">${roleLabel(a.rol)}</span></td>
       <td><span class="ant-tag ${r.evony_up ? "ant-tag-green" : "ant-tag-red"}">${r.evony_up ? "UP" : "DOWN"}</span></td>
       <td><span class="ant-tag">${esc(r.screen)}</span></td>
       <td style="min-width:130px">${shieldTag(r)}<div class="ant-prog"><div class="ant-prog-bar ${pcls}" style="width:${pct}%"></div></div></td>
@@ -687,18 +830,18 @@ function renderEmpire(insts) {
       <td><strong>${r.rallies_hoy||0}</strong> / <strong>${r.jefes_hoy||0}</strong> / <strong>${r.recolec_hoy||0}</strong></td>
       <td>${a.tareas.entrenar.activa ? `<span class="ant-tag ant-tag-green">ON (${a.tareas.entrenar.por_tanda}/t)</span>` : `<span class="ant-tag">OFF</span>`}</td>
       <td style="max-width:220px;font-size:11px;color:var(--ant-text-sec);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((r.ocr_preview||[]).join(" · ") || "—")}</td>
-      <td><button class="ant-btn ant-btn-sm" onclick="probar('${a.id}')">↻ Leer</button></td>
+      <td><button class="ant-btn ant-btn-sm" onclick="probar('${a.id}')">${t("btn_read")}</button></td>
     </tr>`;
   }).join("");
 }
 
-const PRESET_OPTS = [[1,"Preset 1 (I)"],[2,"Preset 2 (II)"],[3,"Preset 3 (III)"],[4,"Preset 4 (IV)"],[5,"Preset 5 (V)"],[6,"Preset 6 (VI)"],[7,"Preset 7 (VII)"],[8,"Preset 8 (VIII)"]];
-const MARCH_OPTS = [[1,"1 marcha"],[2,"2 marchas"],[3,"3 marchas"],[4,"4 marchas"],[5,"5 marchas"],[6,"6 marchas"],[8,"8 marchas"],[10,"10 marchas"],[12,"12 marchas"],[15,"15 marchas"]];
-const RES_OPTS = [[0,"0 (Ninguna)"],[1,"1 libre"],[2,"2 libres"],[3,"3 libres"],[4,"4 libres"]];
-const RADIUS_OPTS = [[15,"15 tiles (Muy cerca)"],[30,"30 tiles"],[50,"50 tiles (Cerca)"],[80,"80 tiles"],[120,"120 tiles"],[200,"200 tiles"],[300,"300 tiles (Todo)"]];
-const STAM_RES_OPTS = [[0,"0 (Sin reserva)"],[100,"100 estam."],[200,"200 estam."],[500,"500 estam."],[1000,"1,000 estam."],[2000,"2,000 estam."],[3000,"3,000 estam."],[5000,"5,000 estam."]];
-const SHIELD_H_OPTS = [[1,"< 1 hora"],[2,"< 2 horas"],[3,"< 3 horas"],[4,"< 4 horas"],[6,"< 6 horas"],[12,"< 12 horas"]];
-const STAM_PCT_OPTS = [[10,"< 10%"],[20,"< 20%"],[30,"< 30%"],[40,"< 40%"],[50,"< 50%"],[60,"< 60%"],[80,"< 80%"]];
+const PRESET_OPTS = () => [[1,"Preset 1 (I)"],[2,"Preset 2 (II)"],[3,"Preset 3 (III)"],[4,"Preset 4 (IV)"],[5,"Preset 5 (V)"],[6,"Preset 6 (VI)"],[7,"Preset 7 (VII)"],[8,"Preset 8 (VIII)"]];
+const MARCH_OPTS = () => [1,2,3,4,5,6,8,10,12,15].map(n => [n, `${n} ${n===1?t("unit_march"):t("unit_marches")}`]);
+const RES_OPTS = () => [[0,t("unit_none")],[1,`1 ${t("unit_free")}`],[2,`2 ${t("unit_free")}`],[3,`3 ${t("unit_free")}`],[4,`4 ${t("unit_free")}`]];
+const RADIUS_OPTS = () => [[15,`15 ${t("unit_tiles")} (${t("unit_very_close")})`],[30,`30 ${t("unit_tiles")}`],[50,`50 ${t("unit_tiles")} (${t("unit_close")})`],[80,`80 ${t("unit_tiles")}`],[120,`120 ${t("unit_tiles")}`],[200,`200 ${t("unit_tiles")}`],[300,`300 ${t("unit_tiles")} (${t("unit_all")})`]];
+const STAM_RES_OPTS = () => [[0,t("unit_no_res")],[100,`100 ${t("unit_stam")}`],[200,`200 ${t("unit_stam")}`],[500,`500 ${t("unit_stam")}`],[1000,`1,000 ${t("unit_stam")}`],[2000,`2,000 ${t("unit_stam")}`],[3000,`3,000 ${t("unit_stam")}`],[5000,`5,000 ${t("unit_stam")}`]];
+const SHIELD_H_OPTS = () => [1,2,3,4,6,12].map(h => [h, `< ${h} ${h===1?t("unit_hour"):t("unit_hours")}`]);
+const STAM_PCT_OPTS = () => [10,20,30,40,50,60,80].map(p => [p, `< ${p}%`]);
 
 function optsHtml(list, cur) {
   const has = list.some(([v]) => String(v) === String(cur));
@@ -712,12 +855,12 @@ function swBtn(on, onclick, green=false) {
 function renderRallies(insts) {
   $("#rallyTable").innerHTML = insts.map(({config: a, runtime: r}) => `<tr>
     <td><strong>${esc(a.nombre)}</strong><div style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto}</div></td>
-    <td><select onchange="cambiarRol('${a.id}', this.value)">${Object.entries(ROLE_LABELS).map(([k,v])=>`<option value="${k}" ${a.rol===k?"selected":""}>${v}</option>`).join("")}</select></td>
+    <td><select onchange="cambiarRol('${a.id}', this.value)">${ROLE_KEYS.map(k=>`<option value="${k}" ${a.rol===k?"selected":""}>${roleLabel(k)}</option>`).join("")}</select></td>
     <td>${swBtn(a.tareas.rally.activa, `patchTask('${a.id}','rally',{activa:${!a.tareas.rally.activa}})`, true)}</td>
-    <td><select onchange="patchTask('${a.id}','rally',{preset:+this.value})">${optsHtml(PRESET_OPTS, a.tareas.rally.preset)}</select></td>
-    <td><select onchange="patchTask('${a.id}','rally',{por_vuelta:+this.value})">${optsHtml(MARCH_OPTS, a.tareas.rally.por_vuelta)}</select></td>
-    <td><select onchange="patchTask('${a.id}','rally',{reserva_marchas:+this.value})">${optsHtml(RES_OPTS, a.tareas.rally.reserva_marchas)}</select></td>
-    <td><select onchange="patchTask('${a.id}','rally',{tropa_t1:this.value})">${["Caballo 1","Arquero 1","Terrestre 1"].map(v=>`<option ${a.tareas.rally.tropa_t1===v?"selected":""}>${v}</option>`).join("")}</select></td>
+    <td><select onchange="patchTask('${a.id}','rally',{preset:+this.value})">${optsHtml(PRESET_OPTS(), a.tareas.rally.preset)}</select></td>
+    <td><select onchange="patchTask('${a.id}','rally',{por_vuelta:+this.value})">${optsHtml(MARCH_OPTS(), a.tareas.rally.por_vuelta)}</select></td>
+    <td><select onchange="patchTask('${a.id}','rally',{reserva_marchas:+this.value})">${optsHtml(RES_OPTS(), a.tareas.rally.reserva_marchas)}</select></td>
+    <td><select onchange="patchTask('${a.id}','rally',{tropa_t1:this.value})">${[["Caballo 1",t("t1_horse")],["Arquero 1",t("t1_archer")],["Terrestre 1",t("t1_ground")]].map(([v,lbl])=>`<option value="${v}" ${a.tareas.rally.tropa_t1===v?"selected":""}>${lbl}</option>`).join("")}</select></td>
     <td>${swBtn(a.tareas.rally.solo_jefes, `patchTask('${a.id}','rally',{solo_jefes:${!a.tareas.rally.solo_jefes}})`)}</td>
     <td><span class="ant-tag ant-tag-blue"><strong>${r.rallies_hoy||0}</strong> / ${r.rallies_total||0}</span></td>
   </tr>`).join("");
@@ -726,20 +869,20 @@ function renderRallies(insts) {
 function renderBosses(insts) {
   $("#bossTable").innerHTML = insts.map(({config: a, runtime: r}) => `<tr>
     <td><strong>${esc(a.nombre)}</strong><div style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto}</div></td>
-    <td><span class="ant-tag ant-tag-purple">${ROLE_LABELS[a.rol] || a.rol}</span></td>
+    <td><span class="ant-tag ant-tag-purple">${roleLabel(a.rol)}</span></td>
     <td>${swBtn(a.tareas.boss_hunt.activa, `patchTask('${a.id}','boss_hunt',{activa:${!a.tareas.boss_hunt.activa}})`, true)}</td>
     <td><select onchange="patchTask('${a.id}','boss_hunt',{modo:this.value})">
-      <option value="rally" ${a.tareas.boss_hunt.modo==='rally'?'selected':''}>Crear Rally</option>
-      <option value="solo" ${a.tareas.boss_hunt.modo==='solo'?'selected':''}>Solo</option>
+      <option value="rally" ${a.tareas.boss_hunt.modo==='rally'?'selected':''}>${t("opt_create_rally")}</option>
+      <option value="solo" ${a.tareas.boss_hunt.modo==='solo'?'selected':''}>${t("opt_solo")}</option>
     </select></td>
     <td><select onchange="patchTask('${a.id}','boss_hunt',{rally_minutos:+this.value})">${[5,10,30,60].map(m=>`<option value="${m}" ${a.tareas.boss_hunt.rally_minutos===m?'selected':''}>${m} min</option>`).join("")}</select></td>
-    <td><select onchange="patchTask('${a.id}','boss_hunt',{preset:+this.value})">${optsHtml(PRESET_OPTS, a.tareas.boss_hunt.preset)}</select></td>
-    <td><select onchange="patchTask('${a.id}','boss_hunt',{radio_alianza:+this.value})">${optsHtml(RADIUS_OPTS, a.tareas.boss_hunt.radio_alianza)}</select></td>
+    <td><select onchange="patchTask('${a.id}','boss_hunt',{preset:+this.value})">${optsHtml(PRESET_OPTS(), a.tareas.boss_hunt.preset)}</select></td>
+    <td><select onchange="patchTask('${a.id}','boss_hunt',{radio_alianza:+this.value})">${optsHtml(RADIUS_OPTS(), a.tareas.boss_hunt.radio_alianza)}</select></td>
     <td style="white-space:nowrap">
       <input type="number" placeholder="X" value="${a.tareas.boss_hunt.hive_x ?? ''}" style="width:58px" onchange="patchTask('${a.id}','boss_hunt',{hive_x:this.value===''?null:+this.value})">
       <input type="number" placeholder="Y" value="${a.tareas.boss_hunt.hive_y ?? ''}" style="width:58px" onchange="patchTask('${a.id}','boss_hunt',{hive_y:this.value===''?null:+this.value})">
     </td>
-    <td><select onchange="patchTask('${a.id}','boss_hunt',{reserva_estamina:+this.value})">${optsHtml(STAM_RES_OPTS, a.tareas.boss_hunt.reserva_estamina)}</select></td>
+    <td><select onchange="patchTask('${a.id}','boss_hunt',{reserva_estamina:+this.value})">${optsHtml(STAM_RES_OPTS(), a.tareas.boss_hunt.reserva_estamina)}</select></td>
     <td><span class="ant-tag ant-tag-purple"><strong>${r.jefes_hoy||0}</strong></span></td>
   </tr>`).join("");
 }
@@ -751,14 +894,14 @@ function renderDefense(insts) {
     <td>${shieldTag(r)}</td>
     <td>${swBtn(a.tareas.escudo.activa, `patchTask('${a.id}','escudo',{activa:${!a.tareas.escudo.activa}})`, true)}</td>
     <td><select onchange="patchTask('${a.id}','escudo',{tipo:this.value})">
-      <option value="8h" ${a.tareas.escudo.tipo==='8h'?'selected':''}>8h (Objeto)</option>
-      <option value="24h" ${a.tareas.escudo.tipo==='24h'?'selected':''}>24h (Objeto)</option>
-      <option value="3d" ${a.tareas.escudo.tipo==='3d'?'selected':''}>3 días (💎)</option>
-      <option value="7d" ${a.tareas.escudo.tipo==='7d'?'selected':''}>7 días (💎)</option>
+      <option value="8h" ${a.tareas.escudo.tipo==='8h'?'selected':''}>${t("sh_8h")}</option>
+      <option value="24h" ${a.tareas.escudo.tipo==='24h'?'selected':''}>${t("sh_24h")}</option>
+      <option value="3d" ${a.tareas.escudo.tipo==='3d'?'selected':''}>${t("sh_3d")}</option>
+      <option value="7d" ${a.tareas.escudo.tipo==='7d'?'selected':''}>${t("sh_7d")}</option>
     </select></td>
-    <td><select onchange="patchTask('${a.id}','escudo',{horas_antes:+this.value})">${optsHtml(SHIELD_H_OPTS, a.tareas.escudo.horas_antes)}</select></td>
+    <td><select onchange="patchTask('${a.id}','escudo',{horas_antes:+this.value})">${optsHtml(SHIELD_H_OPTS(), a.tareas.escudo.horas_antes)}</select></td>
     <td>${swBtn(a.tareas.recolectar.activa, `patchTask('${a.id}','recolectar',{activa:${!a.tareas.recolectar.activa}})`)} ${svs ? '<span class="ant-tag ant-tag-gold" style="margin-left:4px">SvS</span>' : ''}</td>
-    <td><select onchange="patchTask('${a.id}','estamina',{minimo_pct:+this.value})">${optsHtml(STAM_PCT_OPTS, a.tareas.estamina.minimo_pct)}</select></td>
+    <td><select onchange="patchTask('${a.id}','estamina',{minimo_pct:+this.value})">${optsHtml(STAM_PCT_OPTS(), a.tareas.estamina.minimo_pct)}</select></td>
     <td>${swBtn(a.tareas.ayuda.activa, `patchTask('${a.id}','ayuda',{activa:${!a.tareas.ayuda.activa}})`)}</td>
     <td>${swBtn(a.tareas.diarias.activa, `patchTask('${a.id}','diarias',{activa:${!a.tareas.diarias.activa}})`)}</td>
     <td>${swBtn(a.tareas.entrenar.activa, `patchTask('${a.id}','entrenar',{activa:${!a.tareas.entrenar.activa}})`)}</td>
@@ -766,57 +909,57 @@ function renderDefense(insts) {
 }
 
 function renderEditor() {
-  const t = draft[tabKey];
-  const tabs = TASK_META.map(([k, lbl]) =>
-    `<button class="ant-btn ant-btn-sm ${tabKey===k?'ant-btn-primary':''}" onclick="tabKey='${k}';renderOverview(STATE.instancias)">${draft[k].activa?'●':'○'} ${lbl}</button>`
+  const tk = draft[tabKey];
+  const tabs = TASK_KEYS.map(k =>
+    `<button class="ant-btn ant-btn-sm ${tabKey===k?'ant-btn-primary':''}" onclick="tabKey='${k}';renderOverview(STATE.instancias)">${draft[k].activa?'●':'○'} ${taskLabel(k)}</button>`
   ).join("");
-  let body = `<div style="margin-bottom:10px"><label style="font-weight:600;cursor:pointer"><input type="checkbox" ${t.activa?'checked':''} onchange="draft['${tabKey}'].activa=this.checked;renderOverview(STATE.instancias)"> Tarea activada</label></div>`;
+  let body = `<div style="margin-bottom:10px"><label style="font-weight:600;cursor:pointer"><input type="checkbox" ${tk.activa?'checked':''} onchange="draft['${tabKey}'].activa=this.checked;renderOverview(STATE.instancias)"> ${t("ed_enabled")}</label></div>`;
   if (tabKey === "entrenar") {
-    const r = (t.meta_caballos || 0) * 80;
-    const tandas = t.meta_caballos ? Math.ceil(t.meta_caballos / Math.max(1, t.por_tanda || 16000)) : 0;
+    const r = (tk.meta_caballos || 0) * 80;
+    const tandas = tk.meta_caballos ? Math.ceil(tk.meta_caballos / Math.max(1, tk.por_tanda || 16000)) : 0;
     body += `<div class="flex-row">
-      <label>Meta caballos <input type="number" step="1000000" value="${t.meta_caballos}" style="width:120px" oninput="draft.entrenar.meta_caballos=+this.value;renderOverview(STATE.instancias)"></label>
-      <label>Por tanda <input type="number" value="${t.por_tanda}" style="width:85px" oninput="draft.entrenar.por_tanda=+this.value;renderOverview(STATE.instancias)"></label>
-      <label>Max ciclos <input type="number" value="${t.max_ciclos}" style="width:70px" onchange="draft.entrenar.max_ciclos=+this.value"></label>
-    </div>${t.meta_caballos ? `<div class="ant-alert ant-alert-info" style="margin-top:8px">🪵 Madera: <b>${(r/1e9).toFixed(2)}B</b> · 🌾 Comida: <b>${(r/1e9).toFixed(2)}B</b> · 📦 Tandas: <b>${tandas.toLocaleString()}</b></div>` : ""}`;
+      <label>${t("ed_goal")} <input type="number" step="1000000" value="${tk.meta_caballos}" style="width:120px" oninput="draft.entrenar.meta_caballos=+this.value;renderOverview(STATE.instancias)"></label>
+      <label>${t("ed_batch")} <input type="number" value="${tk.por_tanda}" style="width:85px" oninput="draft.entrenar.por_tanda=+this.value;renderOverview(STATE.instancias)"></label>
+      <label>${t("ed_cycles")} <input type="number" value="${tk.max_ciclos}" style="width:70px" onchange="draft.entrenar.max_ciclos=+this.value"></label>
+    </div>${tk.meta_caballos ? `<div class="ant-alert ant-alert-info" style="margin-top:8px">🪵 ${t("ed_wood")}: <b>${(r/1e9).toFixed(2)}B</b> · 🌾 ${t("ed_food")}: <b>${(r/1e9).toFixed(2)}B</b> · 📦 ${t("ed_batches")}: <b>${tandas.toLocaleString()}</b></div>` : ""}`;
   } else if (tabKey === "boss_hunt") {
     body += `<div class="flex-row">
-      <span class="field-grp">Modo<select onchange="draft.boss_hunt.modo=this.value"><option value="rally" ${t.modo==='rally'?'selected':''}>Crear Rally</option><option value="solo" ${t.modo==='solo'?'selected':''}>Solo</option></select></span>
-      <span class="field-grp">Timer<select onchange="draft.boss_hunt.rally_minutos=+this.value">${[5,10,30,60].map(m=>`<option value="${m}" ${t.rally_minutos===m?'selected':''}>${m} min</option>`).join("")}</select></span>
-      <span class="field-grp">Preset<select onchange="draft.boss_hunt.preset=+this.value">${optsHtml(PRESET_OPTS, t.preset)}</select></span>
-      <span class="field-grp">Radio Alianza<select onchange="draft.boss_hunt.radio_alianza=+this.value">${optsHtml(RADIUS_OPTS, t.radio_alianza)}</select></span>
-      <span class="field-grp">Hive X<input type="number" value="${t.hive_x ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_x=this.value===''?null:+this.value"></span>
-      <span class="field-grp">Hive Y<input type="number" value="${t.hive_y ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_y=this.value===''?null:+this.value"></span>
+      <span class="field-grp">${t("th_mode_short")}<select onchange="draft.boss_hunt.modo=this.value"><option value="rally" ${tk.modo==='rally'?'selected':''}>${t("opt_create_rally")}</option><option value="solo" ${tk.modo==='solo'?'selected':''}>${t("opt_solo")}</option></select></span>
+      <span class="field-grp">${t("th_rally_timer")}<select onchange="draft.boss_hunt.rally_minutos=+this.value">${[5,10,30,60].map(m=>`<option value="${m}" ${tk.rally_minutos===m?'selected':''}>${m} min</option>`).join("")}</select></span>
+      <span class="field-grp">Preset<select onchange="draft.boss_hunt.preset=+this.value">${optsHtml(PRESET_OPTS(), tk.preset)}</select></span>
+      <span class="field-grp">${t("th_hive_radius")}<select onchange="draft.boss_hunt.radio_alianza=+this.value">${optsHtml(RADIUS_OPTS(), tk.radio_alianza)}</select></span>
+      <span class="field-grp">Hive X<input type="number" value="${tk.hive_x ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_x=this.value===''?null:+this.value"></span>
+      <span class="field-grp">Hive Y<input type="number" value="${tk.hive_y ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_y=this.value===''?null:+this.value"></span>
     </div>`;
   } else if (tabKey === "escudo") {
     body += `<div class="flex-row">
-      <span class="field-grp">Tipo<select onchange="draft.escudo.tipo=this.value"><option value="8h" ${t.tipo==='8h'?'selected':''}>8h (Objeto)</option><option value="24h" ${t.tipo==='24h'?'selected':''}>24h (Objeto)</option><option value="3d" ${t.tipo==='3d'?'selected':''}>3 días (💎)</option><option value="7d" ${t.tipo==='7d'?'selected':''}>7 días (💎)</option></select></span>
-      <span class="field-grp">Renovar<select onchange="draft.escudo.horas_antes=+this.value">${optsHtml(SHIELD_H_OPTS, t.horas_antes)}</select></span>
-      <span class="field-grp">Tope gemas<input type="number" step="2500" value="${t.max_gemas}" style="width:90px" onchange="draft.escudo.max_gemas=+this.value"></span>
+      <span class="field-grp">${t("th_type")}<select onchange="draft.escudo.tipo=this.value"><option value="8h" ${tk.tipo==='8h'?'selected':''}>${t("sh_8h")}</option><option value="24h" ${tk.tipo==='24h'?'selected':''}>${t("sh_24h")}</option><option value="3d" ${tk.tipo==='3d'?'selected':''}>${t("sh_3d")}</option><option value="7d" ${tk.tipo==='7d'?'selected':''}>${t("sh_7d")}</option></select></span>
+      <span class="field-grp">${t("th_renew")}<select onchange="draft.escudo.horas_antes=+this.value">${optsHtml(SHIELD_H_OPTS(), tk.horas_antes)}</select></span>
+      <span class="field-grp">${t("ed_gem_cap")}<input type="number" step="2500" value="${tk.max_gemas}" style="width:90px" onchange="draft.escudo.max_gemas=+this.value"></span>
     </div>`;
   } else if (tabKey === "rally") {
     body += `<div class="flex-row">
-      <span class="field-grp">Preset<select onchange="draft.rally.preset=+this.value">${optsHtml(PRESET_OPTS, t.preset)}</select></span>
-      <span class="field-grp">Por vuelta<select onchange="draft.rally.por_vuelta=+this.value">${optsHtml(MARCH_OPTS, t.por_vuelta)}</select></span>
-      <span class="field-grp">Reserva<select onchange="draft.rally.reserva_marchas=+this.value">${optsHtml(RES_OPTS, t.reserva_marchas)}</select></span>
+      <span class="field-grp">Preset<select onchange="draft.rally.preset=+this.value">${optsHtml(PRESET_OPTS(), tk.preset)}</select></span>
+      <span class="field-grp">${t("th_per_cycle")}<select onchange="draft.rally.por_vuelta=+this.value">${optsHtml(MARCH_OPTS(), tk.por_vuelta)}</select></span>
+      <span class="field-grp">${t("th_reserve")}<select onchange="draft.rally.reserva_marchas=+this.value">${optsHtml(RES_OPTS(), tk.reserva_marchas)}</select></span>
     </div>`;
   } else {
-    body += `<div style="font-size:12px;color:var(--ant-text-sec)">Configuración activa en pestaña correspondiente.</div>`;
+    body += `<div style="font-size:12px;color:var(--ant-text-sec)">${t("ed_other_hint")}</div>`;
   }
   return `<div class="inline-ed"><div class="ed-tabs">${tabs}</div>${body}
     <div class="flex-row" style="margin-top:12px">
-      <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="guardarAjustes()">Guardar ajustes</button>
-      <button class="ant-btn ant-btn-sm" onclick="editId=null;draft=null;renderOverview(STATE.instancias)">Cancelar</button>
+      <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="guardarAjustes()">${t("ed_save")}</button>
+      <button class="ant-btn ant-btn-sm" onclick="editId=null;draft=null;renderOverview(STATE.instancias)">${t("ed_cancel")}</button>
     </div></div>`;
 }
 
 function renderLogs() {
   const logs = STATE.registro || [];
   const rowHtml = l => `<div class="log-row"><span class="log-ts">${l.hora}</span><span class="log-acc">${esc(l.cuenta)}</span><span class="${logClass(l.msg)}">${esc(l.msg)}</span></div>`;
-  $("#miniLogs").innerHTML = logs.slice(0, 40).map(rowHtml).join("") || `<div style="color:var(--ant-text-ter)">Sin actividad todavía</div>`;
+  $("#miniLogs").innerHTML = logs.slice(0, 40).map(rowHtml).join("") || `<div style="color:var(--ant-text-ter)">${t("no_activity")}</div>`;
   const fa = $("#logFilterAcc").value, ft = $("#logFilterType").value;
   const filtered = logs.filter(l => (!fa || l.cuenta === fa) && (!ft || (ft === "ok" ? /^✔/.test(l.msg) : /^⚠|Error/.test(l.msg))));
-  $("#fullLogs").innerHTML = filtered.map(rowHtml).join("") || `<div style="color:var(--ant-text-ter)">Sin eventos con ese filtro</div>`;
+  $("#fullLogs").innerHTML = filtered.map(rowHtml).join("") || `<div style="color:var(--ant-text-ter)">${t("no_events")}</div>`;
 }
 
 function llenarSelects(insts) {
@@ -824,17 +967,17 @@ function llenarSelects(insts) {
     $("#pCuenta").innerHTML = insts.map(({config: a}) => `<option value="${a.puerto}">${esc(a.nombre)} (:${a.puerto})</option>`).join("");
   }
   if ($("#logFilterAcc").options.length <= 1 && insts.length) {
-    $("#logFilterAcc").innerHTML = `<option value="">Todas las cuentas</option><option value="SISTEMA">SISTEMA</option>` +
+    $("#logFilterAcc").innerHTML = `<option value="">${t("opt_all_accs")}</option><option value="SISTEMA">SISTEMA</option>` +
       insts.map(({config: a}) => `<option value="${esc(a.nombre)}">${esc(a.nombre)}</option>`).join("");
   }
 }
 
 async function patchTask(id, section, patch) {
   const item = STATE.instancias.find(x => x.config.id === id);
-  const t = JSON.parse(JSON.stringify(item.config.tareas));
-  Object.assign(t[section], patch);
-  await post(`/api/tareas/${id}`, t);
-  toast("Ajuste guardado");
+  const tk = JSON.parse(JSON.stringify(item.config.tareas));
+  Object.assign(tk[section], patch);
+  await post(`/api/tareas/${id}`, tk);
+  toast(t("t_saved"));
   refrescar();
 }
 function abrirAjustes(id) {
@@ -843,14 +986,14 @@ function abrirAjustes(id) {
   draft = JSON.parse(JSON.stringify(item.config.tareas));
   editId = id; tabKey = "rally"; renderOverview(STATE.instancias);
 }
-async function guardarAjustes() { await post(`/api/tareas/${editId}`, draft); editId = null; draft = null; toast("Ajustes guardados"); refrescar(); }
+async function guardarAjustes() { await post(`/api/tareas/${editId}`, draft); editId = null; draft = null; toast(t("t_all_saved")); refrescar(); }
 async function togglePill(id, k) {
   const item = STATE.instancias.find(x => x.config.id === id);
-  const t = JSON.parse(JSON.stringify(item.config.tareas));
-  if (k === "mercado" && !t.mercado.activa && !confirm("Comprar estamina GASTA GEMAS. ¿Activar?")) return;
-  t[k].activa = !t[k].activa;
-  await post(`/api/tareas/${id}`, t);
-  toast(`${k}: ${t[k].activa ? "activada" : "apagada"}`);
+  const tk = JSON.parse(JSON.stringify(item.config.tareas));
+  if (k === "mercado" && !tk.mercado.activa && !confirm(t("t_confirm_market"))) return;
+  tk[k].activa = !tk[k].activa;
+  await post(`/api/tareas/${id}`, tk);
+  toast(`${taskLabel(k)}: ${tk[k].activa ? t("t_on") : t("t_off")}`);
   refrescar();
 }
 async function aplicarGranjas() {
@@ -861,18 +1004,18 @@ async function aplicarGranjas() {
     tropa_t1: $("#tplT1").value,
     solo_jefes: $("#tplSolo").checked,
   });
-  toast(`Plantilla aplicada a ${res.updated} granja(s)`);
+  toast(t("t_applied_farms").replace("{n}", res.updated));
   refrescar();
 }
-async function cambiarModo(id, modo) { await post(`/api/modo/${id}/${modo}`); toast("Modo: " + modo); refrescar(); }
-async function cambiarRol(id, rol) { await post(`/api/rol/${id}/${rol}`); toast("Rol: " + ROLE_LABELS[rol]); refrescar(); }
+async function cambiarModo(id, modo) { await post(`/api/modo/${id}/${modo}`); toast(t("t_mode") + modo); refrescar(); }
+async function cambiarRol(id, rol) { await post(`/api/rol/${id}/${rol}`); toast(t("t_role") + roleLabel(rol)); refrescar(); }
 async function accion(a, id) { await post(`/api/accion/${a}/${id}`); refrescar(); }
-async function todas(a) { await post(`/api/todas/${a}`); toast(a === "iniciar" ? "Todas iniciadas" : "Todas detenidas"); refrescar(); }
+async function todas(a) { await post(`/api/todas/${a}`); toast(a === "iniciar" ? t("t_started_all") : t("t_stopped_all")); refrescar(); }
 async function probar(id) { const r = await post(`/api/probar/${id}`); toast(r.ok ? "✔ ADB TCP OK" : "⚠ " + (r.error || "Error")); refrescar(); }
-async function detectar() { await post("/api/detectar"); toast("Escaneando instancias..."); setTimeout(refrescar, 1600); }
+async function detectar() { await post("/api/detectar"); toast(t("t_scanning")); setTimeout(refrescar, 1600); }
 async function agregar() {
   const nombre = $("#nNombre").value.trim(), puerto = +$("#nPuerto").value;
-  if (!nombre || !puerto) return toast("Poné nombre y puerto");
+  if (!nombre || !puerto) return toast(t("t_enter_name_port"));
   await post("/api/agregar", {nombre, puerto}); $("#nNombre").value=""; $("#nPuerto").value=""; refrescar();
 }
 async function toggleSvs() { STATE.config.svs = !STATE.config.svs; await guardarGeneral(); }
@@ -884,7 +1027,7 @@ async function guardarGeneral() {
     idioma_juego: $("#idiomaSel").value || "auto",
     dry_run: !!STATE.config.dry_run,
   });
-  toast("Configuración guardada");
+  toast(t("t_cfg_saved"));
   refrescar();
 }
 
@@ -907,9 +1050,10 @@ window.addEventListener("pointerup", () => { drag0 = null; });
 async function guardarRecorte() {
   if (!cropBox) return;
   const r = await post("/api/recortar", { puerto: +$("#pCuenta").value, nombre: $("#pNombre").value || "btn_custom", ...cropBox });
-  toast(r.ok ? "✔ Plantilla guardada" : "⚠ " + r.error);
+  toast(r.ok ? t("t_tpl_saved") : "⚠ " + r.error);
 }
 
+applyStaticI18n();
 refrescar();
 setInterval(refrescar, 4500);
 </script>
