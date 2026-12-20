@@ -20,27 +20,30 @@
 
 ---
 
-## Características principales
+## Novedades y características principales
 
+> Catálogo completo con todos los parámetros, roles y páginas del panel en **[FEATURES.md](./FEATURES.md)**.
+
+### Qué trae de nuevo Arista Bot
 - **Motor nativo en Rust (`murderbot-adb` + `murderbot-core` + `murderbot-web`):**
   - Cliente **ADB TCP nativo** (`127.0.0.1:5037`) sin lanzar subprocesos `adb.exe` por cada captura o toque.
-  - Descubrimiento automático de instancias de **BlueStacks 5** desde `bluestacks.conf`.
-  - Ejecución concurrente multi-instancia con **Tokio** (escalado nativo desde `1080x1920` a **`540x960`**).
-- **OCR ultrarrápido con GPU (`ocr_daemon.py` + `ocr_worker.rs`):**
-  - Pool paralelo de **3 procesos RapidOCR** sobre pipe binario RGBA (*zero-disk*, sin codificar JPEG).
-  - Aceleración **DirectML GPU** (`onnxruntime-directml`, ~72 ms por inferencia) + caché LRU `blake2b`.
-  - Modo **HUD Strip (`OCR2`)** que analiza solo la cabecera y barra inferior para estado/escudo/pantalla, y recortes **ROI (`OCR1`)** para bucles críticos.
-  - Diccionario **bilingüe ES / EN** tolerante a tildes y palabras pegadas (`AllianceWar`, `TruceAgreement`, `RallyMonthlyCard`).
-- **13 tareas automatizadas y Perfiles de Rol en 1 clic (`Main`, `RallySetter`, `Farm`, `Gatherer`, `Trainer`, `Custom`):**
-  - **Auto-Join Rallies:** entra en *Alliance War → Monster War*, ignora la barra inferior *Auto-Join*, verifica *March Setup* por OCR antes de tocar Preset (I–VIII) / March y descarta de forma segura popups de *Rally Monthly Card* u ofertas.
-  - **Caza de Jefes & Rally Setter:** busca jefes configurables (Ymir, Cerberus, Hydra, Bayard, Pan, Viking, etc.) respetando radio de alianza (*hive*) y reserva de estamina.
-  - **Auto-Shield (Truce Agreement):** monitoriza el temporizador de burbuja y renueva antes del umbral configurado.
-  - **Auto-Stamina:** recarga estamina usando exclusivamente objetos propios del inventario.
-  - **Recolección de recursos:** bloqueada automáticamente cuando **Modo SvS** está activo.
-  - **Mantenimiento periódico:** Ayuda de Alianza (*Help All*), Recompensas Diarias, Cofres de inventario, Recaudación de Oro, Belleza, Ruleta, Entrenamiento T1 y Mercado Negro.
-- **Panel de control web (`http://127.0.0.1:8800`):**
-  - 7 páginas: *Overview*, *Imperio*, *Gestión de Rallies*, *Caza de Jefes & Setter*, *Escudos/Granja/T1*, *Recortador Visual de Plantillas (540×960)* y *Logs en Tiempo Real*.
-  - Toggle instantáneo entre **DRY-RUN** (simulación segura sin toques) y **LIVE**, y control global de **SvS ON/OFF**.
+  - Descubrimiento automático de instancias de **BlueStacks 5** desde `bluestacks.conf` con soporte nativo para **9+ cuentas concurrentes** a **`540×960`** (escalado dinámico desde `1080×1920`).
+  - Binario **portable** (`murderbot-rust.exe`) con autodetección de `ocr_daemon.py` y `.venv-win`, empaquetable en ZIP mediante GitHub Actions.
+- **Pipeline OCR de ultra baja latencia (`ocr_daemon.py` + `ocr_worker.rs`):**
+  - Pool paralelo de **3 procesos RapidOCR** sobre pipe binario RGBA (*zero-disk*, sin JPEG).
+  - Aceleración **DirectML GPU** (`onnxruntime-directml`, de **386 ms → 72 ms** por frame) + caché LRU `blake2b` (<0.3 ms en pantallas sin cambios) + caché `pidof` (30 s).
+  - Modo **HUD Strip (`OCR2`)** (42% superior + 26% inferior) para estado/escudo y recortes **ROI (`OCR1`)** para bucles rápidos.
+  - Diccionario **bilingüe ES / EN** tolerante a tildes y palabras pegadas (`AllianceWar`, `TruceAgreement`, `RallyMonthlyCard`) + **17+ jefes** con alias en ambos idiomas.
+- **Seguridad avanzada y anti-ban:**
+  - **Toques humanizados (`human_tap`):** jitter acampanado (±6 px), duración de presión variable (45–135 ms) y pausas aleatorias.
+  - **Protección Anti-*Auto-Join* y *Rally Monthly Card*:** ignora la barra inferior *Auto-Join*, verifica por OCR la pantalla *March Setup* antes de pulsar Preset/March y cierra popups de ofertas/tarjetas en cascada segura (*Back → X superior → X modal*).
+  - **Gem-safe**, **Disconnect-safe**, **Protección SvS** (bloquea recolección fuera de ciudad) y **DRY-RUN por defecto**.
+- **6 Perfiles de Rol en 1 clic y 13 tareas automatizadas:**
+  - Roles: **Principal (`Main`)**, **Setter Jefes (`RallySetter`)**, **Granja Rally (`Farm`)**, **Recolector (`Gatherer`)**, **Entrenador T1 (`Trainer`)** y **Personalizado (`Custom`)**.
+  - Tareas: **Auto-Join Rallies** (con plantilla masiva para todas las Granjas), **Caza de Jefes & Rally Setter** (modos *Crear Rally* y *Solo* con radio de alianza *hive* y reserva de estamina), **Auto-Shield**, **Auto-Stamina**, **Recolección**, **Ayuda de Alianza**, **Diarias**, **Cofres**, **Recaudación de Oro**, **Belleza**, **Ruleta**, **Entrenamiento T1** y **Mercado Negro**.
+- **Panel de control web moderno (`http://127.0.0.1:8800`):**
+  - Tema oscuro **Ant Design 5** con **7 páginas** (*Overview*, *Imperio*, *Gestión de Rallies*, *Caza de Jefes & Setter*, *Escudos/Granja/T1*, *Recortador Visual de Plantillas 540×960* y *Logs en Tiempo Real*).
+  - Desplegables de Presets `I`–`VIII`, interruptores switch, píldoras rápidas por tarea, KPIs en vivo y toggles instantáneos de **DRY-RUN / LIVE** y **SvS ON / OFF**.
 
 ---
 
@@ -135,11 +138,10 @@ cargo build --release --manifest-path rust\Cargo.toml
 
 ---
 
-## Documentación de desarrollo y mantenimiento
+## Documentación
 
-Para trabajar en el código, mejorar el OCR, adaptar pantallas, añadir nuevas tareas o seguir el protocolo paso a paso cuando **Evony** publique una actualización, consulta la guía completa en:
-
-- **[DESARROLLO.md](./DESARROLLO.md)** — Arquitectura, flujo Git, invariantes de seguridad, guía de OCR, escalado de pantallas, checklist de 6 pasos para nuevas actividades y *Evony Patch Playbook*.
+- **[FEATURES.md](./FEATURES.md)** — Detalle completo de todas las features, optimizaciones (ADB TCP, DirectML GPU, HUD Strip), protecciones anti-ban, los 6 perfiles de rol, las 13 tareas y las 7 páginas del panel.
+- **[DESARROLLO.md](./DESARROLLO.md)** — Arquitectura interna, flujo Git, invariantes de seguridad, guía de OCR, escalado de pantallas, checklist de 6 pasos para nuevas actividades y *Evony Patch Playbook* (protocolo ante actualizaciones del juego).
 
 ---
 
@@ -151,8 +153,11 @@ Para trabajar en el código, mejorar el OCR, adaptar pantallas, añadir nuevas t
 | `rust/crates/murderbot-core/` | Motor Tokio, planificador, 13 tareas, i18n ES/EN, escalado UI y pool OCR |
 | `rust/crates/murderbot-web/` | Servidor HTTP Axum y dashboard SPA embebido (`ui.html`) |
 | `ocr_daemon.py` | Worker RapidOCR binario con aceleración GPU DirectML y caché LRU |
+| `release/` | Scripts portables de instalación (`instalar-ocr.bat`) y arranque para el ZIP |
+| `.github/workflows/release.yml` | Pipeline CI/CD de compilación y publicación de Releases Windows x64 ZIP |
 | `i18n_ocr.py`, `scale_ui.py`, `adb_client.py` | Módulos Python de soporte y auto-tests offline |
 | `docs/screenshots/` | Capturas de pantalla de la interfaz (sin cuentas conectadas) |
+| `FEATURES.md` | Catálogo completo de funcionalidades y novedades |
 | `DESARROLLO.md` | Guía de desarrollo, extensión de tareas y protocolo post-parche |
 
 ---
