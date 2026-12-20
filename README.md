@@ -60,37 +60,70 @@ murderbot-core (Tokio · engine · tasks · i18n · scale_ui · models)
 
 ---
 
-## Inicio rápido (Windows + BlueStacks 5)
+## Roadmap de instalación (Windows + BlueStacks 5)
 
-### Requisitos
-- **Windows 10/11** con **BlueStacks 5** (acceso ADB habilitado en ajustes de BlueStacks, instancias recomendadas a `540x960`).
-- **Rust** (`cargo` / `rustc`) y **Python 3.12+**.
+Sigue estas **6 fases en orden** para pasar de un PC Windows limpio a tener **Arista Bot** funcionando en multicuenta con aceleración GPU.
 
-### 1. Instalar dependencias Python para el worker OCR
+### Fase 1 · Instalar herramientas base
+- **Git para Windows:** [git-scm.com](https://git-scm.com/download/win)
+- **Python 3.12+:** [python.org](https://www.python.org/downloads/) (marcar *"Add python.exe to PATH"*).
+- **Rust (`rustup` + `cargo`):** [rustup.rs](https://rustup.rs/) (requiere *Visual Studio Build Tools* con carga de trabajo C++ para compilar en Windows).
+- **BlueStacks 5:** [bluestacks.com](https://www.bluestacks.com/) (instancias Pie 64-bit).
+
+### Fase 2 · Configurar BlueStacks 5 y ADB
+1. En **BlueStacks → Ajustes → Avanzado**, activa **Android Debug Bridge (ADB)**.
+2. Configura cada instancia en **Modo Retrato `540×960`** (160 DPI): reduce drásticamente el consumo de CPU/RAM para correr múltiples cuentas en paralelo; el bot escala automáticamente todas las coordenadas desde `1080×1920`.
+3. Instala **Evony: The King's Return** (Google Play, paquete `com.topgamesinc.evony`) en tus instancias e inicia sesión normalmente.
+
+### Fase 3 · Clonar el proyecto y preparar el worker OCR (GPU DirectML)
 ```powershell
-python -m venv ..\.venv-win
-..\.venv-win\Scripts\pip.exe install -r requirements-windows.txt
+git clone https://github.com/tarenas65/arista-bot.git
+cd arista-bot
+
+# Crear entorno virtual Python e instalar RapidOCR + DirectML GPU
+python -m venv .venv-win
+.\.venv-win\Scripts\pip.exe install -r requirements-windows.txt
+
+# Verificar que la GPU DirectML está disponible (debe listar 'DmlExecutionProvider')
+.\.venv-win\Scripts\python.exe -c "import onnxruntime as ort; print(ort.get_available_providers())"
 ```
 
-### 2. Compilar y ejecutar tests del motor Rust
+### Fase 4 · Compilar y probar el motor Rust
 ```powershell
+# Ejecutar tests unitarios (i18n ES/EN, escalado 540x960, filtro Auto-Join / Monthly Card)
 cargo test --manifest-path rust\Cargo.toml
+
+# Compilar binario optimizado de producción
 cargo build --release --manifest-path rust\Cargo.toml
 ```
 
-### 3. Arrancar el panel de control
-```powershell
-# Modo seguro (DRY-RUN por defecto — solo lectura, sin toques)
-.\rust\target\release\murderbot-rust.exe
+> **Rutas personalizadas:** si clonaste el repo fuera de `C:\Proyectos-agy\evobot\murder-bot`, define antes de arrancar:
+> ```powershell
+> $env:MURDERBOT_ROOT   = (Get-Location).Path
+> $env:MURDERBOT_PYTHON = "$((Get-Location).Path)\.venv-win\Scripts\python.exe"
+> ```
 
-# Modo LIVE (taps reales en las cuentas iniciadas)
-.\rust\target\release\murderbot-rust.exe --live
+### Fase 5 · Primer arranque seguro (`DRY-RUN`) y configuración
+1. Arranca el panel en modo simulación (sin realizar ningún toque en el juego):
+   ```powershell
+   .\rust\target\release\murderbot-rust.exe
+   ```
+2. Abre **`http://127.0.0.1:8800`** en tu navegador.
+3. Pulsa **Detectar instancias** para importar automáticamente los puertos activos de `bluestacks.conf`.
+4. Asigna a cada cuenta su **Perfil de Rol** (`Main`, `RallySetter`, `Farm`, `Gatherer`, `Trainer`) y ajusta Presets (I–VIII), burbujas y **Modo SvS**.
+5. Comprueba en **Overview** y **Logs en Tiempo Real** que el OCR identifica correctamente las pantallas (`city`, `world_map`, `alliance_war`) y los temporizadores de escudo.
 
-# Modo LIVE iniciando automáticamente todas las cuentas configuradas
-.\rust\target\release\murderbot-rust.exe --live --start-all
-```
+### Fase 6 · Paso a producción (`LIVE`)
+1. Inicia primero **1 sola cuenta granja** y cambia el modo a **LIVE** (desde el panel o arrancando con `--live`):
+   ```powershell
+   # Modo LIVE (control manual de qué cuentas inician)
+   .\rust\target\release\murderbot-rust.exe --live
 
-Abre `http://127.0.0.1:8800` en tu navegador y pulsa **Detectar instancias**.
+   # Modo LIVE iniciando automáticamente todas las cuentas configuradas
+   .\rust\target\release\murderbot-rust.exe --live --start-all
+   ```
+2. Verifica 2–3 ciclos completos en los logs en vivo (entrada a rallies, verificación de *March Setup* y cierre seguro de popups).
+3. Una vez validado, activa el resto de instancias con **Iniciar todas**.
 
 ---
 
