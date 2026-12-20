@@ -62,7 +62,15 @@ murderbot-core (Tokio · engine · tasks · i18n · scale_ui · models)
 
 ## Roadmap de instalación (Windows + BlueStacks 5)
 
-Sigue estas **6 fases en orden** para pasar de un PC Windows limpio a tener **Arista Bot** funcionando en multicuenta con aceleración GPU.
+### Opción rápida — Descargar Release compilada (sin instalar Rust)
+1. Descarga `arista-bot-vX.Y.Z-windows-x64.zip` desde la pestaña **[Releases](https://github.com/tarenas65/arista-bot/releases)** y descomprímelo en cualquier carpeta (ej. `C:\AristaBot\`).
+2. Asegúrate de tener **Python 3.12+** y **BlueStacks 5** (con ADB activado e instancias en `540×960`).
+3. Ejecuta **`instalar-ocr.bat`** una sola vez para crear `.venv-win` con RapidOCR + DirectML GPU.
+4. Ejecuta **`iniciar-dry-run.bat`** (modo seguro) o **`iniciar-live.bat`** (modo real). El panel se abrirá en `http://127.0.0.1:8800`.
+
+### Opción completa — Compilar desde código fuente (6 fases)
+
+Sigue estas **6 fases en orden** para pasar de un PC Windows limpio a tener **Arista Bot** compilado desde fuente con aceleración GPU.
 
 ### Fase 1 · Instalar herramientas base
 - **Git para Windows:** [git-scm.com](https://git-scm.com/download/win)

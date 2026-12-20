@@ -22,18 +22,64 @@ use std::path::PathBuf;
 
 const INDEX_HTML: &str = include_str!("ui.html");
 
+fn resolve_repo_root() -> PathBuf {
+    if let Ok(v) = std::env::var("MURDERBOT_ROOT") {
+        let trimmed = v.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let mut dir = exe.parent().map(PathBuf::from);
+        for _ in 0..4 {
+            if let Some(d) = dir {
+                if d.join("ocr_daemon.py").is_file() {
+                    return d;
+                }
+                dir = d.parent().map(PathBuf::from);
+            } else {
+                break;
+            }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        if cwd.join("ocr_daemon.py").is_file() {
+            return cwd;
+        }
+    }
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+fn resolve_python_bin(repo_root: &std::path::Path) -> PathBuf {
+    if let Ok(v) = std::env::var("MURDERBOT_PYTHON") {
+        let trimmed = v.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    let candidates = [
+        Some(repo_root.join(".venv-win").join("Scripts").join("python.exe")),
+        repo_root
+            .parent()
+            .map(|p| p.join(".venv-win").join("Scripts").join("python.exe")),
+        Some(repo_root.join(".venv").join("Scripts").join("python.exe")),
+    ];
+    for cand in candidates.into_iter().flatten() {
+        if cand.is_file() {
+            return cand;
+        }
+    }
+    PathBuf::from("python")
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter("info")
         .init();
 
-    let repo_root = std::env::var("MURDERBOT_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(r"c:\Proyectos-agy\evobot\murder-bot"));
-    let python_bin = std::env::var("MURDERBOT_PYTHON")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(r"c:\Proyectos-agy\evobot\.venv-win\Scripts\python.exe"));
+    let repo_root = resolve_repo_root();
+    let python_bin = resolve_python_bin(&repo_root);
 
     let ocr_script = repo_root.join("ocr_daemon.py");
     let temp_dir = repo_root.join(".rust_tmp");

@@ -1,0 +1,101 @@
+name: Release Windows ZIP
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag to release (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows x64 Release ZIP
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $ver = "${{ inputs.version }}"
+          } else {
+            $ver = "${{ github.ref_name }}"
+          }
+          if (-not $ver.StartsWith("v")) {
+            $ver = "v$ver"
+          }
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+          echo "zip_name=arista-bot-$ver-windows-x64.zip" >> $env:GITHUB_OUTPUT
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Run Rust unit tests
+        shell: pwsh
+        run: cargo test --manifest-path rust/Cargo.toml
+
+      - name: Build release binary
+        shell: pwsh
+        run: cargo build --release --manifest-path rust/Cargo.toml
+
+      - name: Package portable Windows ZIP
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $pkgDir = "dist/arista-bot-$ver-windows-x64"
+          $zipPath = "dist/${{ steps.meta.outputs.zip_name }}"
+
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+
+          Copy-Item "rust/target/release/murderbot-rust.exe" "$pkgDir/"
+          Copy-Item "ocr_daemon.py" "$pkgDir/"
+          Copy-Item "requirements-windows.txt" "$pkgDir/"
+          Copy-Item "README.md" "$pkgDir/"
+          Copy-Item "DESARROLLO.md" "$pkgDir/"
+          Copy-Item "release/instalar-ocr.bat" "$pkgDir/"
+          Copy-Item "release/iniciar-dry-run.bat" "$pkgDir/"
+          Copy-Item "release/iniciar-live.bat" "$pkgDir/"
+
+          Compress-Archive -Path "$pkgDir/*" -DestinationPath $zipPath -Force
+
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLower()
+          "$hash  ${{ steps.meta.outputs.zip_name }}" | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding ascii
+
+          Get-ChildItem dist | Format-Table Name, Length -AutoSize
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arista-bot-${{ steps.meta.outputs.version }}-windows-x64
+          path: |
+            dist/${{ steps.meta.outputs.zip_name }}
+            dist/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.version }}
+          name: Arista Bot ${{ steps.meta.outputs.version }}
+          generate_release_notes: true
+          files: |
+            dist/${{ steps.meta.outputs.zip_name }}
+            dist/SHA256SUMS.txt
