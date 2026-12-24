@@ -24,3 +24,8 @@
 - [x] Se conectaron las detecciones visibles a la cola y la reserva al último paso antes de enviar. La retirada por victoria requiere texto, tipo, nivel y coordenadas coincidentes. No hay lectura automática del buzón de informes.
 - [x] Pasaron 81 pruebas de Rust, incluidas las de límite circular, reserva única, caducidad individual, cola con 85 objetivos y victoria sin ambigüedad.
 - [ ] Pendiente de validar en Evony el origen, los tiempos y la navegación a objetivos fuera de pantalla. La versión que está abierta sigue siendo la de Auto Setter anterior a los cambios de la cola.
+## Retomar desde otra conversación
+
+Punto de guardado local del código en la rama **avance/auto-setter-marchas-pan**, commit **50bba42**. Auto Setter está en GitHub. La cola y el radio están en local. Pasaron 81 pruebas y se compiló en desarrollo. El panel abierto usa la compilación anterior. No se hicieron pruebas de envío en el juego.
+
+Siguiente paso: compilar en release, verificar el acceso anclado y abrir en simulación. Revisar TOM FARM del colectivo 397 como buscadora sin iniciar ataques, centro de la alianza o ciudad de la buscadora y radio de ejemplo de 200 km. Falta implementar el salto a coordenadas fuera de pantalla y validar la escala. Mantener la cola por colectivo, una única reserva por objetivo, caducidad de 30 minutos y retirada por victoria verificada. No activar marchas reales en la prueba de simulación.
