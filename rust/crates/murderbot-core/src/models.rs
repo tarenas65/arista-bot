@@ -244,6 +244,29 @@ impl RallyTask {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all="snake_case")]
+pub enum SearchOrigin { Alianza, Buscador }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SearchZone {
+    pub origen: SearchOrigin,
+    pub x: i32,
+    pub y: i32,
+    pub radio_km: u16,
+}
+
+impl SearchZone {
+    pub fn valid(&self) -> bool {
+        (0..=1200).contains(&self.x) && (0..=1200).contains(&self.y)
+            && (1..=1200).contains(&self.radio_km)
+    }
+    pub fn contains(&self, x:i32, y:i32) -> bool {
+        self.valid() && (0..=1200).contains(&x) && (0..=1200).contains(&y)
+            && (x-self.x).pow(2)+(y-self.y).pow(2) <= i32::from(self.radio_km).pow(2)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BossHuntTask {
     pub activa: bool,
@@ -255,6 +278,8 @@ pub struct BossHuntTask {
     pub hive_x: Option<i32>,
     pub hive_y: Option<i32>,
     pub radio_alianza: i32,
+    #[serde(default)]
+    pub zona_busqueda: Option<SearchZone>,
     pub jefes: Vec<String>,
     /// Dónde avisar de un vikingo: colectivo y/o alianza.
     /// El tipo vive en `vikings.rs` (`Destinations`); `models` lo referencia
@@ -287,6 +312,7 @@ impl Default for BossHuntTask {
             hive_x: None,
             hive_y: None,
             radio_alianza: 50,
+            zona_busqueda: None,
             jefes: vec![
                 "ymir".into(),
                 "cerberus".into(),

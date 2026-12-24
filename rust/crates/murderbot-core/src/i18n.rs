@@ -423,6 +423,20 @@ pub fn canonical_boss(name: &str) -> Option<&'static str> {
     None
 }
 
+/// Require one unambiguous X/Y pair. Do not mix the map centre with a target.
+pub fn target_coords(ts: &[OcrToken]) -> Option<(i32,i32)> {
+    static PAIR: OnceLock<Regex> = OnceLock::new();
+    let re = PAIR.get_or_init(|| Regex::new(r"(?i)\bx\s*[:：]\s*(\d{1,4})[\s,;/]*y\s*[:：]\s*(\d{1,4})\b").unwrap());
+    let text = ts.iter().filter(|t|t.conf>=0.8).map(|t|t.text.as_str()).collect::<Vec<_>>().join(" ");
+    let mut result = None;
+    for pair in re.captures_iter(&text) {
+        let pt = (pair[1].parse::<i32>().ok()?,pair[2].parse::<i32>().ok()?);
+        if pt.0>1200 || pt.1>1200 || result.is_some_and(|prev|prev!=pt) {return None}
+        result = Some(pt);
+    }
+    result
+}
+
 pub fn parse_map_coords(toks: &[OcrToken]) -> Option<(i32, i32)> {
     static RX: OnceLock<Regex> = OnceLock::new();
     static RY: OnceLock<Regex> = OnceLock::new();

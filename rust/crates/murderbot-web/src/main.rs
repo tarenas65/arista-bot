@@ -820,6 +820,9 @@ async fn api_tareas(
         // Only the dedicated switch can restore native mode after a renewal.
         let mut tareas = tareas;
         tareas.operaciones=a.tareas.operaciones.clone();
+        if tareas.boss_hunt.zona_busqueda.as_ref().is_some_and(|z| !z.valid()) {
+            return Json(json!({"ok":false,"error":"Zona de búsqueda inválida"}));
+        }
         tareas.operaciones.buscar=tareas.boss_hunt.activa;
         tareas.escudo.sanitize();
         tareas.rally.sanitize();
@@ -1321,6 +1324,8 @@ async fn api_colectivos_emergencia(
 #[derive(Deserialize)]
 struct InstanceRoleReq {
     #[serde(default)]
+    zona_busqueda: Option<murderbot_core::models::SearchZone>,
+    #[serde(default)]
     rally_role: Option<String>,
     #[serde(default)]
     buscar_jefes: Option<bool>,
@@ -1361,6 +1366,9 @@ async fn api_instancia_rol(
     AxPath(id): AxPath<String>,
     Json(req): Json<InstanceRoleReq>,
 ) -> (StatusCode, Json<Value>) {
+    if req.zona_busqueda.as_ref().is_some_and(|zone|!zone.valid()) {
+        return (StatusCode::BAD_REQUEST, Json(json!({"ok":false,"error":"Centro o radio de búsqueda no válido"})));
+    }
     let has_cap_fields = req.buscar_jefes.is_some()
         || req.iniciar_rally_t1.is_some()
         || req.iniciar_rally_tropas.is_some()
@@ -1408,6 +1416,13 @@ async fn api_instancia_rol(
             return (StatusCode::NOT_FOUND, Json(json!({ "ok": false, "error": "Cuenta no encontrada" })));
         };
         if has_cap_fields {
+            if let Some(zone)=req.zona_busqueda {
+                acc.tareas.boss_hunt.zona_busqueda=Some(zone);
+                if let Some(enabled)=req.buscar_jefes {
+                    acc.tareas.operaciones.buscar=enabled;
+                    acc.tareas.boss_hunt.activa=enabled;
+                }
+            }
             if let Some(v) = req.buscar_jefes { acc.capabilities.buscar_jefes = v; }
             if let Some(v) = req.iniciar_rally_t1 { acc.capabilities.iniciar_rally_t1 = v; }
             if let Some(v) = req.iniciar_rally_tropas { acc.capabilities.iniciar_rally_tropas = v; }

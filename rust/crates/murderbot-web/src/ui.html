@@ -1495,7 +1495,28 @@ const BOSS_LABELS_ES = {
   baphomet:"Bafomet", typhon:"Tifón", sphinx:"Esfinge", witch:"Bruja", pumpkin:"Calabaza", warlord:"Señor Guerra"
 };
 
+function searchZoneFields(a, key) {
+  const bh=a.tareas.boss_hunt;
+  const group=STATE.colectivos?.find(c=>c.config.id===a.collective_id)?.config.filtros;
+  const z=bh.zona_busqueda||{origen:'alianza',x:bh.hive_x??group?.hive_x,y:bh.hive_y??group?.hive_y,radio_km:200};
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:end" data-search-zone>
+    <label class="field-grp">Centro<select id="origin_${key}" onchange="document.getElementById('sx_${key}').value='';document.getElementById('sy_${key}').value=''">
+      <option value="alianza">Alianza</option><option value="buscador" ${z.origen==='buscador'?'selected':''}>Ciudad de ${esc(a.nombre)}</option></select></label>
+    ${['x','y','radio_km'].map(k=>`<label class="field-grp">${k==='radio_km'?'Radio (km)':k.toUpperCase()}<input type="number" id="s${k}_${key}" min="${k==='radio_km'?1:0}" max="1200" step="1" value="${z[k]??''}" style="width:70px"></label>`).join('')}
+    <small>Introduce X e Y del centro elegido. Actualízalas si se traslada la ciudad. Distancia estimada en el mapa.</small>
+  </div>`;
+}
+function readSearchZone(key) {
+  const z={origen:document.getElementById('origin_'+key).value};
+  for(const name of ['x','y','radio_km']){
+    const el=document.getElementById('s'+name+'_'+key);
+    if(!el.value || !el.validity.valid){toast('Revisa X, Y y radio de búsqueda');el.focus();return null}
+    z[name]=Number(el.value);
+  }
+  return z;
+}
 function renderColectivos(insts) {
+  if(document.activeElement?.closest('#roleAssignTable') || $("#colectivosList details[open]")) return;
   const cols = (STATE && STATE.colectivos) || [];
   const box = $("#colectivosList");
   if (box) {
@@ -1518,7 +1539,8 @@ function renderColectivos(insts) {
               <span class="ant-tag">Margen +${c.margen_seguridad_pct ?? 15}%</span>
               ${c.parada_emergencia ? `<span class="ant-tag ant-tag-red">PARADA EMERGENCIA</span>` : ''}
               ${prioridad_activa ? `<span class="ant-tag ant-tag-green">⚡ Prioridad joiners</span>` : ''}
-              <span class="ant-tag">Cola: ${pend} activos / ${(cola||[]).length} total</span>
+              <span class="ant-tag">Cola · ${pend} activos · 30 min por objetivo</span>
+              <details><summary>Ver coordenadas</summary>${(cola||[]).map(b=>`<div>${esc(b.boss_type)} Nv.${b.tier} · X:${b.x} Y:${b.y} · ${esc(b.claimed_by||'Pendiente')} · ${Math.max(0,Math.ceil((b.expires_at-Date.now()/1000)/60))} min</div>`).join('')||'Sin objetivos'}</details>
               <div style="font-size:11px;color:var(--ant-text-sec);margin-top:4px">${esc(c.resumen_seleccion || '')}</div>
             </div>
             <div class="flex-row" style="gap:6px;flex-wrap:wrap">
@@ -1553,6 +1575,7 @@ function renderColectivos(insts) {
         <td>
           <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px">
             <label style="cursor:pointer"><input type="checkbox" id="cb_sc_${a.id}" ${cap.buscar_jefes?'checked':''}> 🔭 Buscar jefes</label>
+            ${searchZoneFields(a,a.id)}
             <label style="cursor:pointer"><input type="checkbox" id="cb_t1_${a.id}" ${cap.iniciar_rally_t1?'checked':''}> ⚔️ Iniciar rally T1 + Nathan Green</label>
             <label style="cursor:pointer"><input type="checkbox" id="cb_tr_${a.id}" ${cap.iniciar_rally_tropas?'checked':''}> 🐉 Iniciar rally con tropas</label>
             <label style="cursor:pointer"><input type="checkbox" id="cb_jn_${a.id}" ${cap.unirse_rapido?'checked':''}> ⚡ Unirse rápido</label>
@@ -2703,7 +2726,7 @@ async function guardarColectivo() {
   const highMax = +$("#colHighMax").value || 21;
   const body = {
     id, nombre, server_id, key, activo: true, parada_emergencia: false, margen_seguridad_pct: 15,
-    filtros: { nivel_min: Math.min(normMin, highMin), nivel_max: Math.max(normMax, highMax), distancia_max: 150, stamina_min: 100, ttl_segundos: 300, jefes_permitidos: [] },
+    filtros: { nivel_min: Math.min(normMin, highMin), nivel_max: Math.max(normMax, highMax), distancia_max: 150, stamina_min: 100, ttl_segundos: 1800, jefes_permitidos: [] },
     setter: { preset_normal: +$("#colSetPreset").value || 1, nivel_min: normMin, nivel_max: normMax, rally_minutos: 5, stamina_min: 100 },
     high_tier: { activo: !!$("#colHighOn").checked, nivel_min: highMin, nivel_max: highMax, setter_una_tropa: true, general_t1: ($("#colHighGen")?.value || "Nathan Green").trim(), setter_preset_una_tropa: +$("#colHighPreset").value || 8, rally_minutos: 5, permitir_granjas_una_tropa: true }
   };
@@ -2713,10 +2736,13 @@ async function guardarColectivo() {
   refresh();
 }
 async function guardarRolInstancia(id) {
+  const zona_busqueda=$(`#cb_sc_${id}`).checked?readSearchZone(id):null;
+  if($(`#cb_sc_${id}`).checked&&!zona_busqueda)return;
   const p1Raw = $(`#rp1_${id}`)?.value;
   const ptRaw = $(`#rpt_${id}`)?.value;
   const pmRaw = $(`#rpm_${id}`)?.value;
   const payload = {
+    zona_busqueda,
     buscar_jefes: !!$(`#cb_sc_${id}`)?.checked,
     iniciar_rally_t1: !!$(`#cb_t1_${id}`)?.checked,
     iniciar_rally_tropas: !!$(`#cb_tr_${id}`)?.checked,
@@ -2732,6 +2758,7 @@ async function guardarRolInstancia(id) {
     fallback_sin_general: $(`#rjf_${id}`)?.value || "sin_general",
   };
   const r = await post(`/api/instancia/rol/${id}`, payload);
+  if(r.ok) document.activeElement?.blur();
   if (r.validacion_error) toast(`⚠ ${r.validacion_error}`);
   else {
     const colLbl = payload.collective_id === 'srv239' ? 'Colectivo 239' : (payload.collective_id === 'srv397' ? 'Colectivo 397' : 'Sin colectivo (en blanco)');
@@ -3353,7 +3380,7 @@ function renderOperations(a,r,tab){
    title='Iniciar rallies · 5 minutos';
    body=`${ck('crear','Permitir que esta cuenta cree rallies propios')}<label>Marcha<select name="tipoMarcha"><option value="t1" ${p.una_t1?'selected':''}>Una tropa T1</option><option value="propia" ${!p.una_t1?'selected':''}>Marchas predeterminadas</option></select></label>
    <label>Preajuste de partida<select name="preset">${opOptions([1,2,3,4,5,6,7,8],a.tareas.boss_hunt.preset)}</select></label>
-   <p>Selecciona los jefes permitidos y configura tipo de tropa, nivel T12 a T16, cantidad y generales. Una formación incompleta bloquea la marcha.</p>
+   <p>Selecciona los jefes permitidos y configura tipo de tropa, nivel T11 a T16, cantidad y generales. Una formación incompleta bloquea la marcha.</p>
    <button type="button" class="ant-btn" onclick="seleccionarInstSubTab('basico_matar')">Predeterminadas y excepciones Pan</button>
    <small>Permisos de guerra · T1 ${cap.iniciar_rally_t1?'sí':'no'} · Tropas ${cap.iniciar_rally_tropas?'sí':'no'}. La creación requiere su permiso y una ficha verificada.</small>`;
  }else if(tab==='especial'){
@@ -3883,9 +3910,7 @@ function renderInstanceTabsPage(insts) {
           <label style="cursor:pointer"><input type="checkbox" id="bs_bh_activa" ${bh.activa?'checked':''}> Buscar jefes visibles sin crear rallies</label>
         </div>
         <div class="flex-row" style="gap:10px;flex-wrap:wrap;margin-top:10px">
-          <label class="field-grp">Radio alianza<select id="bs_radio">${optsHtml(RADIUS_OPTS(), bh.radio_alianza||50)}</select></label>
-          <label class="field-grp">Colmena X<input type="number" id="bs_hx" value="${bh.hive_x??''}" placeholder="Auto" style="width:74px"></label>
-          <label class="field-grp">Colmena Y<input type="number" id="bs_hy" value="${bh.hive_y??''}" placeholder="Auto" style="width:74px"></label>
+          ${searchZoneFields(a,'bossTab')}
           <label class="field-grp">Máx. barridos<input type="number" id="bs_swipes" min="1" max="30" value="${bh.max_swipes||6}" style="width:72px"></label>
           <label class="field-grp">Reserva estamina<select id="bs_stam">${optsHtml(STAM_RES_OPTS(), bh.reserva_estamina||200)}</select></label>
         </div>
@@ -4145,10 +4170,11 @@ async function guardarConfigBusquedaInstancia(accId, automatic = false) {
   tareas.boss_hunt.activa = !!$("#bs_bh_activa")?.checked;
   tareas.boss_hunt.modo = "rally";
   tareas.boss_hunt.rally_minutos = 5;
-  tareas.boss_hunt.radio_alianza = +$("#bs_radio")?.value || 50;
-  const hx = $("#bs_hx")?.value; const hy = $("#bs_hy")?.value;
-  tareas.boss_hunt.hive_x = hx === "" ? null : +hx;
-  tareas.boss_hunt.hive_y = hy === "" ? null : +hy;
+  if(tareas.boss_hunt.activa && $("#bs_cap_buscar")?.checked) {
+    const zone=readSearchZone('bossTab');
+    if(!zone)return;
+    tareas.boss_hunt.zona_busqueda=zone;
+  }
   tareas.boss_hunt.max_swipes = Math.max(1, +$("#bs_swipes")?.value || 6);
   tareas.boss_hunt.reserva_estamina = +$("#bs_stam")?.value || 200;
   record(`/api/tareas/${encodeURIComponent(accId)}`, tareas);

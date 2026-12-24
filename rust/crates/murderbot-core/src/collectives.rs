@@ -48,7 +48,7 @@ impl Default for ScoutFilters {
             hive_x: None,
             hive_y: None,
             stamina_min: 100,
-            ttl_segundos: 300,
+            ttl_segundos: 1800,
         }
     }
 }
@@ -1878,7 +1878,11 @@ pub fn sanitize_pve_boss(raw: &str) -> Option<&'static str> {
             return None;
         }
     }
-    i18n::canonical_boss(raw)
+    if let Some((id,_))=i18n::ALL_BOSSES.iter().find(|(id,_)|*id==low) {return Some(*id)}
+    match low.as_str() {
+        "pan_ground"=>Some("pan_ground"), "pan_ranged"=>Some("pan_ranged"), "pan_mounted"=>Some("pan_mounted"),
+        _=>i18n::canonical_boss(raw)
+    }
 }
 
 /// Returns true if an OCR card appears to belong to a player, city, keep, or PvP target.
@@ -1912,6 +1916,19 @@ pub fn check_target_text(acc: &AccountConfig, col: &CollectiveConfig, catalog: &
         .ok_or("Nivel sin verificar")?;
     check_instance_boss_allowed_for_list(acc, col, catalog, kind, &entry.id, tier, parse_viking_difficulty(text))?;
     Ok(tier)
+}
+
+pub fn defeated_target(ts:&[OcrToken], catalog:&[BossCatalogEntry]) -> Option<(String,u8,(i32,i32))> {
+    let xy=i18n::target_coords(ts)?;
+    if is_player_or_city_card(ts) || !ts.iter().any(|t|t.conf>=0.9 && matches!(
+        i18n::normalize(&t.text).as_str(),"victory"|"victoria"|"monster defeated"|"monstruo derrotado"|"jefe derrotado"|"boss defeated")) {return None}
+    let mut targets=ts.iter().filter(|t|t.conf>=0.88).filter_map(|t|{
+        let e=resolve_catalog_boss(&t.text,catalog)?;
+        let tier=explicit_tier(&t.text).or(e.nivel_fijo)?;
+        Some((e.id.clone(),tier,xy))
+    });
+    let target=targets.next()?;
+    targets.all(|t|t==target).then_some(target)
 }
 
 pub fn parse_boss_tier(text: &str) -> Option<u8> {
@@ -1986,21 +2003,31 @@ impl CollectiveQueues {
         let Some(list) = self.queues.get_mut(collective_id) else {
             return 0;
         };
-        let mut expired = 0usize;
-        for b in list.iter_mut() {
-            if matches!(b.status, BossStatus::Pending | BossStatus::Claimed | BossStatus::RallyActive)
-                && now >= b.expires_at
-            {
-                b.status = BossStatus::Expired;
-                expired += 1;
-            }
+        let before = list.len();
+        list.retain(|b| now < b.expires_at && now < b.detected_at + 1800
+            && matches!(b.status, BossStatus::Pending | BossStatus::Claimed | BossStatus::RallyActive));
+        before - list.len()
+    }
+
+    pub fn sweep(&mut self, now:i64) {
+        for id in self.queues.keys().cloned().collect::<Vec<_>>() {
+            self.purge_expired(&id, now);
         }
-        // Keep a small audit trail of recent non-pending items (max 50 per collective).
-        if list.len() > 80 {
-            let drain_n = list.len() - 80;
-            list.drain(0..drain_n);
-        }
-        expired
+    }
+
+    pub fn claim_visible(&mut self, cid:&str, id:&str, setter:&str, now:i64) -> bool {
+        self.purge_expired(cid,now);
+        let Some(item) = self.queues.get_mut(cid).and_then(|q|q.iter_mut().find(|b|b.id==id && b.status==BossStatus::Pending)) else {return false};
+        item.status=BossStatus::Claimed;
+        item.claimed_by=Some(setter.to_string());
+        true
+    }
+
+    pub fn finish_at(&mut self, cid:&str, boss:&str, tier:u8, xy:(i32,i32)) -> bool {
+        let Some(q)=self.queues.get_mut(cid) else {return false};
+        let before=q.len();
+        q.retain(|b| !(b.boss_type==boss && b.tier==tier && (b.x,b.y)==xy));
+        q.len()!=before
     }
 
     pub fn list(&self, collective_id: &str) -> Vec<QueuedBoss> {
@@ -2120,7 +2147,7 @@ impl CollectiveQueues {
         }
 
         self.seq += 1;
-        let ttl = ttl_override.unwrap_or(col.filtros.ttl_segundos).clamp(30, 1800);
+        let ttl = ttl_override.unwrap_or(1800).clamp(30, 1800);
         let plan = select_rally_plan(col, tier);
         let item = QueuedBoss {
             id: format!("boss_{}_{}", col.id, self.seq),
@@ -2326,7 +2353,7 @@ impl CollectiveQueues {
         if let Some(list) = self.queues.get_mut(collective_id) {
             if let Some(b) = list.iter_mut().find(|b| b.id == boss_id) {
                 b.status = BossStatus::RallyActive;
-                b.expires_at = (now + rally_secs).max(b.expires_at);
+                b.expires_at = (now + rally_secs).max(b.expires_at).min(b.detected_at + 1800);
             }
         }
         self.priority_until.insert(collective_id.to_string(), now + priority_window.max(10));
