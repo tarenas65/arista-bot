@@ -99,6 +99,7 @@ pub struct EngineState {
     // They are populated by the panel/web layer, not by the engine.
     pub collectives: HashMap<String, CollectiveConfig>,
     pub queues: CollectiveQueues,
+    pub entities: crate::entities::Inbox,
     pub viking_notices: Notices,
     // RECONSTRUIDO: per-account async locks for `lock_device` below
     // (`supervisor.rs:230` holds the guard while recovering a player,
@@ -156,6 +157,7 @@ impl BotEngine {
             // RECONSTRUIDO: see the EngineState fields above.
             collectives: HashMap::new(),
             queues: CollectiveQueues::default(),
+            entities: Default::default(),
             viking_notices: Notices::default(),
             device_locks: HashMap::new(),
             seleccion_jefes_preestablecida: None,
@@ -1025,12 +1027,30 @@ impl BotEngine {
         let setter = p.crear && acc.capabilities.can_start_any();
         if (scouting || setter) && (i18n::is_worldmap(&tokens)||i18n::parse_map_coords(&tokens).is_some()) &&
             op::exact(&tokens,&["rally","iniciar rally","alliance war","guerra de alianza"]).is_none(){
+            if scouting {
+                use crate::models::BossListKind::{Autosetter,Unirse};
+                let mut st=self.state.write().await;
+                if let (Ok(group),Some(zone))=(co::validate_membership(acc,&st.collectives),&bh.zona_busqueda) {
+                    let group_id=group.id.clone();
+                    let hits=crate::entities::visible(&tokens,&st.config.catalogo_entidades);
+                    if !hits.is_empty() {
+                        let found:Vec<_>=hits.into_iter().filter(|(kind,x,y)|zone.contains(*x,*y)
+                            && [Unirse,Autosetter].into_iter().any(|k|acc.boss_selection_for(k).entidades.get(*kind)==Some(&true)))
+                            .map(|(kind,x,y)|(kind.to_owned(),x,y)).collect();
+                        for (kind,x,y) in found {
+                            st.entities.report(&group_id,&kind,x,y,&acc.nombre,Local::now().timestamp());
+                        }
+                        if op::exact(&tokens,&["visitar","visit","explore","explorar","recoger","collect"]).is_some(){return 0}
+                    }
+                }
+            }
             // Open a verified monster's detail card, never an arbitrary map coordinate.
             let st=self.state.read().await;
             let col=acc.collective_id.as_ref().and_then(|id|st.collectives.get(id)).cloned().unwrap_or_default();
             let catalog=&st.config.catalogo_jefes;
             let pending = st.queues.list_prioritized(&col);
             let point=tokens.iter().filter(|t|t.conf>=0.88).filter_map(|t|{
+                if !crate::entities::visible(std::slice::from_ref(t),&st.config.catalogo_entidades).is_empty(){return None}
                 let tier=co::check_target_text(acc,&col,catalog,BossListKind::Autosetter,&t.text).ok()?;
                 let boss=co::resolve_catalog_boss(&t.text,catalog)?.id.clone();
                 let priority=pending.iter().position(|b| b.status==co::BossStatus::Pending && b.tier==tier && b.boss_type==boss);
@@ -1059,6 +1079,7 @@ impl BotEngine {
             if col.parada_emergencia{return 0}
             let catalog=&st.config.catalogo_jefes;
             let mut candidates=tokens.iter().filter(|t|t.conf>=0.85).filter_map(|t|{
+                if !crate::entities::visible(std::slice::from_ref(t),&st.config.catalogo_entidades).is_empty(){return None}
                 let tier=co::check_target_text(acc,&col,catalog,BossListKind::Autosetter,&t.text).ok()?;
                 let entry=co::resolve_catalog_boss(&t.text,catalog)?;
                 Some((entry,tier,co::parse_viking_difficulty(&t.text)))
@@ -1435,6 +1456,7 @@ impl BotEngine {
                     state.history.rollover(&mut state.runtime,Local::now().date_naive().to_string());
                     let now = Local::now().timestamp();
                     st.queues.sweep(now);
+                    st.entities.sweep(now);
                     let ids: Vec<String> = st
                         .accounts
                         .values()

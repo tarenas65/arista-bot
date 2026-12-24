@@ -307,6 +307,7 @@ fn build_router(engine: BotEngine, auth: PanelAuth) -> Router {
         .route("/api/colectivos/:id/cola/limpiar", post(api_colectivos_clear_queue))
         .route("/api/colectivos/:id/simular", post(api_colectivos_simular))
         .route("/api/instancia/rol/:id", post(api_instancia_rol))
+        .route("/api/instancia/:id/entidad", post(api_entidad))
         .route("/api/instancia/:id/ajustes-setter", post(setter_options))
         .route("/api/instancia/:id/jefes", post(api_instancia_jefes))
         .route("/api/instancia/:id/jefes/copiar-lista", post(api_instancia_copiar_entre_listas))
@@ -491,6 +492,7 @@ async fn api_estado(State(eng): State<BotEngine>, Query(q): Query<EstadoQuery>) 
         let logs: Vec<_> = st.logs.iter().take(50).cloned().collect();
         return Json(json!({
             "rapido": true,
+            "hallazgos": st.collectives.keys().map(|id|(id,st.entities.list(id,now))).collect::<std::collections::HashMap<_,_>>(),
             "svs_calendario":murderbot_core::operations::current(),
             "uptime_seg": (now - st.started_at).max(0),
             "config": {
@@ -574,6 +576,7 @@ async fn api_estado(State(eng): State<BotEngine>, Query(q): Query<EstadoQuery>) 
             json!({
                 "config": cv,
                 "cola": queue,
+                "entidades": st.entities.list(&c.id,now),
                 "prioridad_activa": prio,
             })
         })
@@ -1774,6 +1777,16 @@ async fn setter_options(State(eng):State<BotEngine>,AxPath(id):AxPath<String>,Js
     Json(json!({"ok":true,"actualizadas":count}))
 }
 
+#[derive(Deserialize)]
+struct EntityAction { id:u64, accion:String }
+
+async fn api_entidad(State(eng):State<BotEngine>,AxPath(id):AxPath<String>,Json(req):Json<EntityAction>)->Json<Value>{
+    let mut st=eng.state.write().await;
+    let group=st.accounts.get(&id).and_then(|a|collectives::validate_membership(a,&st.collectives).ok()).map(|g|g.id.clone());
+    let ok=group.is_some_and(|g|st.entities.change(&g,req.id,&id,&req.accion,Local::now().timestamp()));
+    Json(json!({"ok":ok}))
+}
+
 async fn api_instancia_jefes(
     State(eng): State<BotEngine>,
     AxPath(id): AxPath<String>,
@@ -1812,7 +1825,9 @@ async fn api_instancia_jefes(
         acc.touch_profile_saved_at();
         (acc.nombre.clone(), summary, sum_u, sum_s)
     };
-    eng.save_store().await;
+    if eng.persist_store().await.is_err() {
+        return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"ok":false,"error":"No se pudo guardar en disco. Reintenta."})));
+    }
     let lbl = target_kind.map(|k| k.label_es()).unwrap_or("Unirse + Matar en rallies");
     eng.log(&acc_name, format!("✔ Lista de jefes [{lbl}] guardada: {summary}")).await;
     (
@@ -4164,8 +4179,9 @@ mod tests {
     }
 
     #[test]
-    fn panel_html_has_two_selection_tabs_and_no_external_program_or_seasonal_labels() {
+    fn panel_html_has_selection_and_pickup_tabs_and_no_external_program_or_seasonal_labels() {
         assert!(INDEX_HTML.contains("Buscador de entidades"));
+        assert!(INDEX_HTML.contains("Recoger entidades"));
         assert!(INDEX_HTML.contains("Todos los jefes"));
         assert!(!INDEX_HTML.contains("Temporada / Especial"));
         assert!(!INDEX_HTML.contains("evento especial de temporada"));

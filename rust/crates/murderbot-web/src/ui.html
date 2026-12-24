@@ -960,6 +960,9 @@ function setAutoSave(on) {
   localStorage.setItem("arista_autosave", AUTO_SAVE ? "1" : "0");
   const chk = $("#autoSaveChk");
   if (chk) chk.checked = AUTO_SAVE;
+  clearTimeout(autoSaveTimer);
+  if (AUTO_SAVE && bossPending.size) guardarListas(null,true);
+  paintBossSave();
   if (AUTO_SAVE && DIRTY_CTX) {
     guardarCambiosPendientes(true);
   } else {
@@ -968,6 +971,14 @@ function setAutoSave(on) {
 }
 
 function markDirty(ctx, label) {
+  if (ctx === "boss") {
+    const key=bossKey(accBossId,accBossListKind);
+    const entry={id:accBossId,kind:accBossListKind,snapshot:structuredClone(accBossDraft)};
+    bossPending.set(key,entry);
+    if(AUTO_SAVE) saveBossEntry(key,entry);
+    paintBossSave();
+    return;
+  }
   DIRTY_CTX = ctx;
   const bar = $("#stickySaveBar");
   const hint = $("#stickySaveHint");
@@ -976,7 +987,7 @@ function markDirty(ctx, label) {
   if (hint) hint.textContent = AUTO_SAVE ? `⚡ Guardando ${label || 'cambios'}...` : `● Cambios sin guardar (${label || 'borrador'})`;
   if (bar) bar.classList.add("show");
   if (AUTO_SAVE) {
-    if (ctx === "boss") { guardarJefesCuenta(true); return; }
+
     clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(() => guardarCambiosPendientes(true), 350);
   }
@@ -995,9 +1006,7 @@ async function guardarCambiosPendientes(silent = false) {
   const btn = $("#stickySaveBtn");
   if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
   try {
-    if (ctx === "boss") {
-      await guardarJefesCuenta(silent);
-    } else if (ctx === "mercado" && marketDraftAccId) {
+    if (ctx === "mercado" && marketDraftAccId) {
       await guardarMercadoNegroInstancia(marketDraftAccId, silent);
     } else if (ctx === "gather" && gatherAccId) {
       await guardarRecoleccion(silent);
@@ -1073,7 +1082,16 @@ async function refrescarRapido() {
       item.runtime = u.runtime;
       item.last_error = u.last_error;
     }
+    for(const c of STATE.colectivos||[]){
+      if(fast.hallazgos)c.entidades=fast.hallazgos[c.config.id]||[];
+    }
     renderAll(true);
+    if(accBossViewTab==='recoger' && !document.activeElement?.closest('[data-pickups]')){
+      const account=STATE.instancias.find(i=>i.config.id===accBossId)?.config;
+      if(account)document.querySelectorAll('[data-pickups]').forEach(el=>{
+        if(el.getClientRects().length) el.innerHTML=pickupPanel(account,getEntityCatalog(),STATE.colectivos||[]);
+      });
+    }
   } catch {}
 }
 
@@ -1631,10 +1649,10 @@ let accBossDraft = null;
 let accCatalogEditOpen = false;
 let accCatalogDraft = null;
 let accBossSearchQuery = "";
-let presetApplyOpen = false;
-let presetApplyMode = "todas"; // "todas" | "seleccionadas"
-let presetApplySelected = {};
-let presetApplyList = "ambas"; // "ambas" | "unirse" | "matar"
+const bossPending = new Map();
+
+
+
 
 function accBossListLabel(kind = accBossListKind) {
   return kind === "autosetter" ? "Matar en rallies" : "Unirse a rallies";
@@ -1682,7 +1700,7 @@ function loadAccBossDraft(id, kind = accBossListKind) {
   const rawSel = accBossListKind === "autosetter"
     ? (cfg.seleccion_jefes_setter || (!cfg.listas_jefes_migradas ? cfg.seleccion_jefes : null))
     : (cfg.seleccion_jefes_unirse || (!cfg.listas_jefes_migradas ? cfg.seleccion_jefes : null));
-  const sel = rawSel || { personalizada: false, reglas: {}, entidades: {} };
+  const sel = bossPending.get(bossKey(id,accBossListKind))?.snapshot || rawSel || { personalizada: false, reglas: {}, entidades: {} };
   accBossId = id;
   vikingDraft={colectivo:false,alianza:false,...cfg.tareas.boss_hunt.avisos_vikingos};
   if(!cfg.collective_id)vikingDraft.colectivo=false;
@@ -1749,7 +1767,6 @@ function accEntityToggle(entId, on, inpEl) {
   if (!accBossDraft) return;
   if (!accBossDraft.entidades) accBossDraft.entidades = {};
   accBossDraft.entidades[entId] = !!on;
-  accBossDraft.personalizada = true;
   if (inpEl) {
     const lbl = inpEl.closest("label");
     if (lbl) lbl.classList.toggle("is-on", !!on);
@@ -1766,14 +1783,12 @@ function accEntitiesMarkAll(on) {
   for (const ent of getEntityCatalog()) {
     accBossDraft.entidades[ent.id] = !!on;
   }
-  accBossDraft.personalizada = true;
   renderBossByAccount(STATE.instancias);
   markDirty("boss", accBossListLabel());
 }
 
 function abrirJefesCuenta(id, kind = "unirse") {
   loadAccBossDraft(id, kind);
-  accBossDraft.personalizada = true;
   goPage("boss_acc", $("#navBossAccBtn"));
 }
 
@@ -2009,6 +2024,37 @@ async function previewSetter(){
   const r=await post('/api/instancia/'+encodeURIComponent(accBossId)+'/ajustes-setter',{simular:true});
   activeBossSimulationBox().textContent=r.ok?`Simulación · Vikingos: ${r.avisos} · Buscar jefes: ${r.buscar?'activo':'inactivo'} · ${formationText(r.formaciones)||"Sin formaciones personalizadas"}`:r.error;
 }
+
+const pickupFilters=new Map();
+async function pickupAction(id,accion){
+  const account=accBossId;
+  try {
+    const r=await post('/api/instancia/'+encodeURIComponent(account)+'/entidad',{id,accion});
+    if(!r.ok) toast('Comprueba el colectivo o si la reserva sigue disponible.');
+  } catch(err){toast(err.message)}
+  await refrescar();
+}
+function pickupPanel(a,cat,cols){
+  const group=cols.find(c=>c.config.id===a.collective_id);
+  const filter=pickupFilters.get(a.id)||'';
+  const now=Date.now()/1000;
+  const rows=(group?.entidades||[]).filter(e=>e.expires>now && (!filter||e.kind===filter||e.owner===a.id));
+  const names=new Map(STATE.instancias.map(({config:c})=>[c.id,c.nombre]));
+  const action=(e,k,text)=>'<button class="ant-btn" onclick="pickupAction('+Number(e.id)+',\''+k+'\')">'+text+'</button>';
+  return `<div class="flex-row" style="gap:12px;flex-wrap:wrap">
+    <strong>${esc(a.nombre)}</strong>
+    <select aria-label="Tipo de entidad" onchange="pickupFilters.set(accBossId,this.value);renderBossByAccount(STATE.instancias)">
+      <option value="">Todas las entidades</option>
+      ${cat.map(c=>'<option value="'+esc(c.id)+'" '+(c.id===filter?'selected':'')+'>'+esc(c.nombre_es)+'</option>').join('')}
+    </select>
+    <button class="ant-btn" onclick="refrescar()">Actualizar</button>
+    </div>
+    <p>Reservar avisa al colectivo. Recoge en el juego y confirma aqu\u00ed. No se env\u00edan marchas. Los avisos duran 30 minutos.</p>
+    ${rows.map(e=>'<div class="flex-row" style="padding:12px 0;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--ant-border-sec)"><strong>'+
+       esc(cat.find(c=>c.id===e.kind)?.nombre_es||e.kind)+'</strong> X: '+e.x+' Y: '+e.y+' &middot; '+esc(e.finder)+' &middot; '+Math.ceil((e.expires-now)/60)+' min '+
+       (e.owner===a.id?action(e,'recogida','Marcar recogida')+action(e,'liberar','Liberar'):e.owner?'Reservada por '+esc(names.get(e.owner)||'otra cuenta'):action(e,'reservar','Reservar'))+'</div>').join('')||
+       (group?'Sin hallazgos para este filtro.':'Esta instancia necesita un colectivo.')}`;
+}
 function renderBossByAccount(insts, customWsId = null, customSimId = null, lockedKind = null) {
   if (!insts || !insts.length) return;
   if (lockedKind && accBossListKind !== lockedKind) {
@@ -2059,10 +2105,8 @@ function renderBossByAccount(insts, customWsId = null, customSimId = null, locke
       <button class="ant-btn ${accBossViewTab==='jefes'?'ant-btn-primary':''}" onclick="accBossViewTab='jefes';renderBossByAccount(STATE.instancias)">
         🐉 Todos los jefes <span class="ant-tag" id="bossTabCount" style="margin-left:4px">${activeBossCount}/${cat.length}</span>
       </button>
-      <label class="chk-pill ${AUTO_SAVE?'is-on':''}" style="margin-left:auto" title="Guarda automáticamente al marcar casillas">
-        <input type="checkbox" ${AUTO_SAVE?'checked':''} onchange="setAutoSave(this.checked);this.closest('label').classList.toggle('is-on',this.checked)"> ⚡ Guardado inmediato
-      </label>
-      ${accBossViewTab === 'entidades'
+      <button class="ant-btn ${accBossViewTab==='recoger'?'ant-btn-primary':''}" onclick="accBossViewTab='recoger';renderBossByAccount(STATE.instancias)">Recoger entidades</button>
+      ${accBossViewTab === 'recoger' ? '' : accBossViewTab === 'entidades'
         ? `<div class="flex-row" style="gap:6px">
             <button class="ant-btn ant-btn-sm" onclick="accEntitiesMarkAll(true)">✔ Todas</button>
             <button class="ant-btn ant-btn-sm" onclick="accEntitiesMarkAll(false)">✖ Ninguna</button>
@@ -2071,6 +2115,10 @@ function renderBossByAccount(insts, customWsId = null, customSimId = null, locke
     </div>
   `;
 
+  if(accBossViewTab==='recoger'){
+    ws.innerHTML=twoTabsBar+'<section data-pickups>'+pickupPanel(a,entCat,cols)+'</section>';
+    return;
+  }
   let tabBodyHtml = "";
   if (accBossViewTab === "entidades") {
     const filteredEnts = entCat.filter(matchesEntQuery);
@@ -2227,89 +2275,35 @@ function renderBossByAccount(insts, customWsId = null, customSimId = null, locke
   }
 
   const isSetter = accBossListKind === "autosetter";
-  const otherKind = isSetter ? "unirse" : "autosetter";
-  const otherLabel = isSetter ? "Selección de jefes para unirse a rallies" : "Selección de jefes para matar en rallies";
   const activeBorder = isSetter ? "var(--ant-success)" : "var(--ant-primary)";
   const preset = (STATE && STATE.seleccion_jefes_preestablecida) || { configurada: false };
-  const selectedIds = insts.map(x => x.config.id).filter(id => !!presetApplySelected[id]);
-  const presetPanelHtml = presetApplyOpen ? `
-    <div style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--ant-primary);background:var(--ant-bg-elevated)">
-      <div class="flex-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-        <strong style="font-size:12.5px">📋 Aplicar selección preestablecida</strong>
-        <button class="ant-btn ant-btn-sm" onclick="presetApplyOpen=false;renderBossByAccount(STATE.instancias)">Cerrar</button>
-      </div>
-      <div class="flex-row" style="gap:12px;flex-wrap:wrap;margin-bottom:8px;font-size:12px">
-        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:${presetApplyMode==='todas'?'600':'400'}">
-          <input type="radio" name="presetApplyMode" value="todas" ${presetApplyMode==='todas'?'checked':''} onchange="presetApplyMode='todas';renderBossByAccount(STATE.instancias)">
-          Todas las instancias (${insts.length})
-        </label>
-        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:${presetApplyMode==='seleccionadas'?'600':'400'}">
-          <input type="radio" name="presetApplyMode" value="seleccionadas" ${presetApplyMode==='seleccionadas'?'checked':''} onchange="presetApplyMode='seleccionadas';renderBossByAccount(STATE.instancias)">
-          Solo las instancias que yo marque (${selectedIds.length}/${insts.length})
-        </label>
-        <select style="height:28px;font-size:12px" onchange="presetApplyList=this.value">
-          <option value="ambas" ${presetApplyList==='ambas'?'selected':''}>Ambas listas (Unirse + Matar en rallies)</option>
-          <option value="unirse" ${presetApplyList==='unirse'?'selected':''}>Solo: Selección de jefes para unirse a rallies</option>
-          <option value="matar" ${presetApplyList==='matar'?'selected':''}>Solo: Selección de jefes para matar en rallies</option>
-        </select>
-      </div>
-      ${presetApplyMode === 'seleccionadas' ? `
-        <div class="flex-row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
-          <button class="ant-btn ant-btn-sm" onclick="marcarTodasPreestablecida(true)">✔ Marcar todas</button>
-          <button class="ant-btn ant-btn-sm" onclick="marcarTodasPreestablecida(false)">✖ Desmarcar todas</button>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
-          ${insts.map(({config: x}) => {
-            const on = !!presetApplySelected[x.id];
-            const colTag = x.collective_id === 'srv239' ? '239' : (x.collective_id === 'srv397' ? '397' : (x.collective_id || 'Sin colectivo'));
-            return `<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid ${on?'var(--ant-primary)':'var(--ant-border-sec)'};border-radius:6px;background:${on?'var(--ant-primary-bg)':'var(--ant-bg-sider)'};cursor:pointer;font-size:12px">
-              <input type="checkbox" ${on?'checked':''} onchange="presetApplySelected['${esc(x.id)}']=this.checked;renderBossByAccount(STATE.instancias)">
-              <span><b>${esc(x.nombre)}</b> <small style="color:var(--ant-text-ter)">(${esc(colTag)})</small></span>
-            </label>`;
-          }).join("")}
-        </div>
-      ` : ''}
-      <div style="font-size:11px;color:var(--ant-text-ter);margin-bottom:8px">
-        Solo actualiza las listas de jefes seleccionadas. No toca colectivos, roles, marchas, recolección ni burbujas.
-      </div>
-      <div class="flex-row" style="gap:8px;flex-wrap:wrap">
-        <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="aplicarPreestablecida()">✔ Aplicar preestablecida ${presetApplyMode==='todas'?'a todas ('+insts.length+')':'a las marcadas ('+selectedIds.length+')'}</button>
-        <button class="ant-btn ant-btn-sm" onclick="presetApplyOpen=false;renderBossByAccount(STATE.instancias)">Cancelar</button>
-      </div>
-    </div>
-  ` : '';
-
   ws.innerHTML = `
-    <div style="padding:10px 12px;border-radius:8px;background:var(--ant-bg-sider);border:1px solid var(--ant-warning);margin-bottom:10px">
-      <div class="flex-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
-        <div>
-          <strong style="font-size:13px">⭐ Selección de jefes preestablecida</strong>
-          ${preset.configurada
-            ? `<span class="ant-tag ant-tag-gold" style="margin-left:6px">${esc(nombrePreestablecido(preset))}</span>`
-            : `<span class="ant-tag" style="margin-left:6px">Sin guardar todavía</span>`}
+    <div class="flex-row" style="gap:10px;flex-wrap:wrap;padding:10px;margin-bottom:10px;background:var(--ant-bg-sider);border-radius:8px">
+      <strong>${esc(a.nombre)}</strong>
+      <label><input data-boss-auto type="checkbox" ${AUTO_SAVE?'checked':''} onchange="setAutoSave(this.checked)"> Autoguardado</label>
+      <span data-boss-status role="status" style="color:var(--ant-text-sec)"></span>
+      <button data-save-instance class="ant-btn ant-btn-primary" onclick="guardarListas(accBossId)">Guardar cambios</button>
+      <button data-save-all class="ant-btn" onclick="guardarListas(null)">Guardar todo</button>
+      <details style="margin-left:auto">
+        <summary style="cursor:pointer">Preestablecida</summary>
+        <div style="display:grid;gap:8px;margin-top:8px">
+          <small>Incluye las dos listas de jefes y sus entidades.</small>
+          <button class="ant-btn" onclick="guardarComoPreestablecida()">Guardar como preestablecida</button>
+          ${preset.configurada?`<small>Origen · ${esc(preset.origen_cuenta||'Perfil guardado')}</small>
+          <select aria-label="Instancia de destino"><option value="">Elegir instancia…</option>${insts.map(({config:c})=>`<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select>
+          <button class="ant-btn" onclick="aplicarPreestablecida(this.previousElementSibling.value)">Aplicar a la instancia elegida</button>`:''}
         </div>
-        <div class="flex-row" style="gap:6px;flex-wrap:wrap">
-          <button class="ant-btn ant-btn-primary ant-btn-sm" onclick="guardarComoPreestablecida()" title="Guarda ambas listas de ${esc(a.nombre)} como selección preestablecida persistente">⭐ Guardar como preestablecida</button>
-          <button class="ant-btn ant-btn-sm" ${preset.configurada?'':'disabled'} onclick="toggleAplicarPreestablecida()" title="Aplica la selección preestablecida a todas las instancias o solo a las que marques">📋 Aplicar preestablecida</button>
-        </div>
-      </div>
-      ${preset.configurada ? `
-        <div style="font-size:11px;color:var(--ant-text-sec);margin-top:6px;display:flex;flex-direction:column;gap:2px">
-          <span>⚡ <b>Selección de jefes para unirse a rallies</b> (${preset.unirse_jefes||0} jefes · ${preset.unirse_niveles||0} niveles/var.${preset.unirse_entidades?` · ${preset.unirse_entidades} entidades`:''}): ${esc(preset.resumen_unirse||'')}</span>
-          <span>🐉 <b>Selección de jefes para matar en rallies</b> (${preset.matar_jefes||0} jefes · ${preset.matar_niveles||0} niveles/var.${preset.matar_entidades?` · ${preset.matar_entidades} entidades`:''}): ${esc(preset.resumen_matar||'')}</span>
-        </div>
-      ` : `<div style="font-size:11px;color:var(--ant-text-ter);margin-top:4px">Pulsa <b>Guardar como preestablecida</b> desde la cuenta que estés viendo para guardar ambas listas como plantilla persistente.</div>`}
-      ${presetPanelHtml}
+      </details>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--ant-bg-elevated);border:1px solid ${activeBorder}">
       <button class="ant-btn ${!isSetter?'ant-btn-primary':''}" onclick="seleccionarListaJefes('unirse')">⚡ Selección de jefes para unirse a rallies</button>
       <button class="ant-btn ${isSetter?'ant-btn-primary':''}" onclick="seleccionarListaJefes('autosetter')">🐉 Selección de jefes para matar en rallies</button>
-      <button class="ant-btn ant-btn-sm" style="margin-left:auto" onclick="copiarEntreListasJefes()">⇄ Copiar esta lista a ${otherLabel}</button>
+
     </div>
     <div style="padding:10px 12px;border-radius:8px;background:var(--ant-bg-sider);border:1px solid ${activeBorder};margin-bottom:10px">
       <div class="flex-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px">
         <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600">
-          <input type="checkbox" ${accBossDraft.personalizada?'checked':''} onchange="accBossDraft.personalizada=this.checked;renderBossByAccount(STATE.instancias)">
+          <input type="checkbox" ${accBossDraft.personalizada?'checked':''} onchange="accBossDraft.personalizada=this.checked;markDirty('boss',accBossListLabel());renderBossByAccount(STATE.instancias)">
           ${isSetter ? '🐉 Selección de jefes para matar en rallies' : '⚡ Selección de jefes para unirse a rallies'} activa para ${esc(a.nombre)} ${a.collective_id?`(${esc(a.collective_id==='srv239'?'239':(a.collective_id==='srv397'?'397':a.collective_id))})`:'(Sin colectivo)'}
         </label>
         <div class="flex-row" style="gap:6px;flex-wrap:wrap">
@@ -2327,15 +2321,8 @@ function renderBossByAccount(insts, customWsId = null, customSimId = null, locke
     ${isSetter?setterEditor(a,cat):""}
     ${catalogHtml}
     ${tabBodyHtml}
-    <div class="flex-row" style="gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--ant-border)">
-      <button class="ant-btn ant-btn-primary ant-btn-lg" onclick="guardarJefesCuenta()">💾 Guardar ${isSetter?'Matar en rallies':'Unirse a rallies'}</button>
-      <button class="ant-btn" onclick="guardarComoPreestablecida()">⭐ Guardar como preestablecido</button>
-      <button class="ant-btn" ${preset.configurada?'':'disabled'} onclick="toggleAplicarPreestablecida()">📋 Aplicar preestablecido</button>
-      <button class="ant-btn ant-btn-sm" onclick="copiarEntreListasJefes()">⇄ Copiar a ${otherLabel}</button>
-      ${otherAccs.length ? `<select id="copyAccDst">${otherAccs.map(x=>`<option value="${esc(x.config.id)}">Destino: ${esc(x.config.nombre)}</option>`).join("")}</select><button class="ant-btn ant-btn-sm" onclick="copiarJefesOtraCuenta('${accBossListKind}')">📋 Copiar</button><button class="ant-btn ant-btn-sm" onclick="copiarJefesOtraCuenta('ambas')">📋 Ambas</button>` : ''}
-      ${cols.length ? `<select id="copyColDst">${cols.map(x=>`<option value="${esc(x.config.id)}" ${x.config.id===a.collective_id?'selected':''}>Colectivo ${esc(x.config.id==='srv239'?'239':(x.config.id==='srv397'?'397':x.config.id))}</option>`).join("")}</select><button class="ant-btn ant-btn-sm" onclick="copiarJefesColectivo('${accBossListKind}')">📋 A colectivo</button><button class="ant-btn ant-btn-sm" onclick="copiarJefesColectivo('ambas')">📋 Ambas a colectivo</button>` : ''}
-    </div>
   `;
+  paintBossSave();
   if (!customWsId && CURRENT_PAGE === "inst_tabs" && (instTabKey === "basico_buscar" || instTabKey === "basico_matar")) {
     renderInstanceTabsPage(STATE.instancias);
   }
@@ -2365,7 +2352,7 @@ function renderDualSimLists(d) {
 }
 
 async function simularDesdeJefesCuenta(colId) {
-  await guardarJefesCuenta();
+  if (!await guardarListas(accBossId,true)) return;
   const r = await post(`/api/colectivos/${colId}/simular`, {});
   const box = activeBossSimulationBox();
   if (!r.ok || !box) { toast(r.error || "Error en simulación"); return; }
@@ -2388,147 +2375,74 @@ async function simularDesdeJefesCuenta(colId) {
   </div>`;
 }
 
-async function guardarJefesCuenta(silent = false) {
-  if (!accBossId || !accBossDraft) return;
-  const id=accBossId, kind=accBossListKind, source=accBossDraft;
-  const snapshot=JSON.parse(JSON.stringify(source));
-  const request=settingsQueue.then(()=>post(`/api/instancia/${id}/jefes?lista=${encodeURIComponent(kind)}`,snapshot));
-  settingsQueue=request.catch(()=>false);
-  const r=await request.catch(()=>({ok:false}));
-  if (r.ok) {
-    if (id!==accBossId || kind!==accBossListKind || source!==accBossDraft) {
-      if(silent) toast("✔ Guardado automático");
-      return;
-    }
-    if (DIRTY_CTX==="boss" && JSON.stringify(source)===JSON.stringify(snapshot)) clearDirty();
-    if (!silent) {
-      toast(`✔ Guardado (${accBossListLabel()}): ${accBossListKind==='autosetter'?(r.resumen_jefes_setter||''):(r.resumen_jefes_unirse||'')}`);
-      await refrescar();
-      loadAccBossDraft(accBossId, accBossListKind);
-      renderBossByAccount(STATE.instancias);
-    } else {
-      const it = (STATE?.instancias || []).find(x => x.config.id === accBossId);
-      if (it) {
-        if (accBossListKind === "autosetter") {
-          it.config.seleccion_jefes_setter = snapshot;
-          it.resumen_jefes_setter = r.resumen_jefes_setter || it.resumen_jefes_setter;
-        } else {
-          it.config.seleccion_jefes_unirse = snapshot;
-          it.resumen_jefes_unirse = r.resumen_jefes_unirse || it.resumen_jefes_unirse;
-        }
-      }
-      toast("✔ Guardado automático");
-    }
-  } else {
-    toast(r.error || "Error guardando jefes");
-  }
-}
-
-async function guardarComoPreestablecida() {
-  if (!accBossId || !accBossDraft) return;
-  const cur = ((STATE && STATE.instancias) || []).find(x => x.config.id === accBossId);
-  const nombre = cur ? cur.config.nombre : accBossId;
-  const saveCur = await post(`/api/instancia/${accBossId}/jefes?lista=${encodeURIComponent(accBossListKind)}`, accBossDraft);
-  if (!saveCur.ok) {
-    toast(saveCur.error || "No se pudo guardar el borrador actual");
-    return;
-  }
-  const r = await post(`/api/jefes-preestablecida/guardar/${encodeURIComponent(accBossId)}`, {});
-  if (r.ok) {
-    const p = r.seleccion_jefes_preestablecida || {};
-    toast(`⭐ Selección preestablecida guardada desde ${nombre} (Unirse: ${p.unirse_jefes||0} jefes · Matar: ${p.matar_jefes||0} jefes)`);
-    await refrescar();
-    loadAccBossDraft(accBossId, accBossListKind);
-    renderBossByAccount(STATE.instancias);
-  } else {
-    toast(r.error || "Error guardando la selección preestablecida");
-  }
-}
-
-function toggleAplicarPreestablecida() {
-  presetApplyOpen = !presetApplyOpen;
-  if (presetApplyOpen && STATE && STATE.instancias) {
-    const hasAny = Object.values(presetApplySelected).some(Boolean);
-    if (!hasAny) {
-      presetApplySelected = {};
-      for (const x of STATE.instancias) presetApplySelected[x.config.id] = true;
-    }
-  }
-  renderBossByAccount(STATE.instancias);
-}
-
-function marcarTodasPreestablecida(on) {
-  presetApplySelected = {};
-  for (const x of ((STATE && STATE.instancias) || [])) {
-    presetApplySelected[x.config.id] = !!on;
-  }
-  renderBossByAccount(STATE.instancias);
-}
-
-async function aplicarPreestablecida() {
-  const insts = (STATE && STATE.instancias) || [];
-  const todas = presetApplyMode === "todas";
-  const ids = todas ? [] : insts.map(x => x.config.id).filter(id => !!presetApplySelected[id]);
-  if (!todas && !ids.length) {
-    toast("Marca al menos una instancia o elige Todas las instancias");
-    return;
-  }
-  const scopeTxt = todas ? `todas las instancias (${insts.length})` : `${ids.length} instancia(s) marcada(s)`;
-  const listTxt = presetApplyList === "unirse"
-    ? "Selección de jefes para unirse a rallies"
-    : (presetApplyList === "matar"
-      ? "Selección de jefes para matar en rallies"
-      : "ambas listas (Unirse y Matar en rallies)");
-  if (!confirm(`¿Aplicar la selección preestablecida (${listTxt}) a ${scopeTxt}?\n\nNo se tocarán colectivos, roles, marchas, recolección ni burbujas.`)) {
-    return;
-  }
-  const r = await post("/api/jefes-preestablecida/aplicar", {
-    todas,
-    instancias: ids,
-    lista: presetApplyList,
+function bossKey(id,kind){return JSON.stringify([id,kind]);}
+function paintBossSave(){
+  const pending=[...bossPending.values()];
+  const own=pending.filter(e=>e.id===accBossId);
+  const failed=pending.some(e=>e.failed);
+  const saving=pending.some(e=>e.saving);
+  document.querySelectorAll('[data-boss-auto]').forEach(el=>el.checked=AUTO_SAVE);
+  document.querySelectorAll('[data-boss-status]').forEach(el=>el.textContent=failed?'Error al guardar. Reintenta.':saving?'Guardando…':own.length?'Cambios sin guardar':pending.length?'Pendiente en otra instancia':'Guardado');
+  document.querySelectorAll('[data-save-instance]').forEach(el=>{
+    el.style.display=AUTO_SAVE&&!own.some(e=>e.failed)?'none':'';
+    el.disabled=!own.length||own.some(e=>e.saving);
   });
-  if (r.ok) {
-    presetApplyOpen = false;
-    toast(`✔ Selección preestablecida aplicada a ${r.aplicadas || 0} instancia(s)`);
-    await refrescar();
-    loadAccBossDraft(accBossId, accBossListKind);
-    renderBossByAccount(STATE.instancias);
-  } else {
-    toast(r.error || "Error aplicando la selección preestablecida");
-  }
+  document.querySelectorAll('[data-save-all]').forEach(el=>{
+    el.style.display=(AUTO_SAVE&&!failed)||!pending.some(e=>e.id!==accBossId)?'none':'';
+    el.disabled=saving;
+  });
 }
-
-async function copiarEntreListasJefes() {
-  if (!accBossId || !accBossDraft) return;
-  const hacia = accBossListKind === "autosetter" ? "unirse" : "autosetter";
-  await post(`/api/instancia/${accBossId}/jefes?lista=${encodeURIComponent(accBossListKind)}`, accBossDraft);
-  const r = await post(`/api/instancia/${accBossId}/jefes/copiar-lista`, { desde: accBossListKind, hacia });
-  if (r.ok) {
-    toast(`✔ Copiado de ${accBossListLabel(accBossListKind)} → ${accBossListLabel(hacia)}`);
-    await refrescar();
-    loadAccBossDraft(accBossId, accBossListKind);
-    renderBossByAccount(STATE.instancias);
-  } else {
-    toast(r.error || "Error copiando entre listas");
-  }
+function saveBossEntry(key,e){
+  if(e.saving)return e.saving;
+  e.failed=false;
+  const run=async()=>{
+    if(bossPending.get(key)!==e)return true;
+    try {
+      const r=await post('/api/instancia/'+encodeURIComponent(e.id)+'/jefes?lista='+encodeURIComponent(e.kind),e.snapshot);
+      if(!r.ok)throw Error(r.error||'No se pudo guardar');
+      const row=STATE.instancias.find(x=>x.config.id===e.id);
+      if(row){
+        const suffix=e.kind==='autosetter'?'setter':'unirse';
+        row.config['seleccion_jefes_'+suffix]=structuredClone(e.snapshot);
+        row['resumen_jefes_'+suffix]=r['resumen_jefes_'+suffix]||'';
+      }
+      if(bossPending.get(key)===e)bossPending.delete(key);
+      return true;
+    } catch(err){e.failed=true;toast(err.message);return false}
+    finally {e.saving=null;paintBossSave()}
+  };
+  e.saving=settingsQueue.then(run,run);
+  settingsQueue=e.saving;
+  paintBossSave();
+  return e.saving;
 }
-
-async function copiarJefesOtraCuenta(lista = accBossListKind) {
-  const dst = $("#copyAccDst")?.value;
-  if (!accBossId || !dst) return;
-  await post(`/api/instancia/${accBossId}/jefes?lista=${encodeURIComponent(accBossListKind)}`, accBossDraft);
-  const r = await post(`/api/instancia/${accBossId}/copiar-jefes/${dst}?lista=${encodeURIComponent(lista)}`, {});
-  toast(r.ok ? `✔ Lista (${lista}) copiada a la cuenta destino` : (r.error || "Error copiando"));
+async function guardarListas(id,silent=false){
+  const entries=[...bossPending].filter(([,e])=>id===null||e.id===id);
+  const results=await Promise.all(entries.map(([key,e])=>saveBossEntry(key,e)));
+  const ok=results.every(Boolean)&&![...bossPending.values()].some(e=>id===null||e.id===id);
+  if(ok&&!silent)toast('Cambios guardados');
+  return ok;
+}
+async function guardarComoPreestablecida(){
+  const id=accBossId;
+  if(!id||!await guardarListas(id,true))return;
+  const r=await post('/api/jefes-preestablecida/guardar/'+encodeURIComponent(id),{});
+  if(!r.ok){toast(r.error||'No se pudo guardar la plantilla');return}
+  toast('Preestablecida guardada');
   await refrescar();
+  renderBossByAccount(STATE.instancias);
 }
-
-async function copiarJefesColectivo(lista = accBossListKind) {
-  const colDst = $("#copyColDst")?.value;
-  if (!accBossId || !colDst) return;
-  await post(`/api/instancia/${accBossId}/jefes?lista=${encodeURIComponent(accBossListKind)}`, accBossDraft);
-  const r = await post(`/api/instancia/${accBossId}/copiar-jefes-colectivo/${colDst}?lista=${encodeURIComponent(lista)}`, {});
-  toast(r.ok ? `✔ Lista (${lista}) copiada a ${r.actualizadas || 0} cuentas de ${colDst} (cuentas en blanco respetadas)` : (r.error || "Error copiando"));
+async function aplicarPreestablecida(id){
+  const target=STATE.instancias.find(x=>x.config.id===id)?.config;
+  if(!target){toast('Elige una instancia');return}
+  if([...bossPending.values()].some(e=>e.id===id)){toast('Guarda antes los cambios de '+target.nombre);return}
+  if(!confirm('¿Reemplazar las listas de jefes y entidades de '+target.nombre+' por la preestablecida?'))return;
+  const r=await post('/api/jefes-preestablecida/aplicar',{todas:false,instancias:[id],lista:'ambas'});
+  if(!r.ok){toast(r.error||'No se pudo aplicar');return}
   await refrescar();
+  if(id===accBossId)loadAccBossDraft(id,accBossListKind);
+  renderBossByAccount(STATE.instancias);
+  toast('Preestablecida aplicada a '+target.nombre);
 }
 
 async function guardarCatalogoJefes() {
