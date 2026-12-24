@@ -54,14 +54,14 @@ Switching a role reconfigures the account's mode and recommended tasks instantly
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **👑 Main (`main`)** | `jefes` | ✅ | ✅ (`rally`) | ❌ | ✅ | ✅ | Help + Dailies |
 | **🐉 Rally Setter (`rally_setter`)** | `jefes` | ✅ | ✅ (`rally`, 50 tiles) | ❌ | ✅ | ✅ | Configurable |
-| **🌾 Rally Farm (`farm`)** | `rally` | ✅ | ❌ | ❌ | ✅ | ✅ | Help + Dailies + Levy + Beauty |
+| **🌾 Rally Farm (`farm`)** | `rally` | ✅ | ❌ | ❌ | ✅ | ✅ | Help + Dailies + Levy + Beauty + Gifts |
 | **⛏ Gatherer (`gatherer`)** | `recolectar` | ❌ | ❌ | ✅ | ✅ | ❌ | Help |
 | **🐎 T1 Trainer (`trainer`)** | `rally` | ✅ | ❌ | ❌ | ✅ | ❌ | T1 Training enabled |
 | **⚙ Custom (`custom`)** | Custom | Custom | Custom | Custom | Custom | Custom | Fully manual |
 
 ---
 
-## 4. The 13 Automated Tasks
+## 4. The 14 Automated Tasks
 
 Each account tracks independent per-task timers (`last_task_ts`) in priority order:
 
@@ -78,6 +78,10 @@ Each account tracks independent per-task timers (`last_task_ts`) in priority ord
 11. **Wheel (`ruleta`):** periodic wheel spins.
 12. **T1 Training (`entrenar`):** trains T1 troops with configurable goal (`meta_caballos`), batch size (`por_tanda`), max cycles, and a built-in resource/batch calculator in the UI.
 13. **Black Market (`mercado`):** periodic market actions bounded by a daily gem cap (`max_gemas_dia`).
+14. **Gifts / Red Dots (`regalos`):** collects free gifts in the city — citizens arriving at the castle gate, the "?" gift, the gift above the castle entrance, seasonal events such as Santa Claus, and any other red-dot gift — every `cada_horas` (1 h by default, on for Farm). Only taps *Claim / Free / Open / Collect* buttons, never *Buy* or gem-priced buttons (max 3 attempts per gift, max 12 per call), and logs `✔ Regalo recogido: …` per gift with a `regalos_hoy` counter.
+
+### No-Rallies Fallback
+When Auto-Join Rallies joins **0** rallies in a cycle and the `regalos` timer is due, the account does not sit idle repeating the same city check: it runs the Gifts task (14) and then the existing periodic city tasks (Help, Dailies, Chests, Levy, Beauty), and returns to rally checks on the next cycle. In `DRY-RUN` nothing is tapped — the engine only logs `[DRY-RUN] recogería regalo: puntos rojos / ciudadanos / Santa Claus`. Rally, shield and SvS logic are unchanged.
 
 ---
 

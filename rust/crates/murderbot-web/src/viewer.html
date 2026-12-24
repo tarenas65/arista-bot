@@ -1,0 +1,60 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arista · Vista en directo</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:16px;max-width:1180px;background:#0d1421;color:#eef6ff;font:15px system-ui}header,section{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{font-size:21px}p,small,time{color:#afc4db;font-size:12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}article{padding:10px;border:1px solid #334357;border-radius:12px;background:#182535}b{overflow-wrap:anywhere}button{background:#243d55;color:white;border:1px solid #416488;padding:9px;border-radius:10px}img{background:#0d1421;display:block;width:100%;aspect-ratio:9/16;object-fit:contain;cursor:zoom-in;border-radius:6px;margin:6px 0}article.big{grid-column:1/-1}article.big img{max-height:76vh;cursor:zoom-out}small{display:block;color:#76dac5;min-height:32px}time{display:block}footer{margin-top:20px}
+</style><header><h1>Arista · Solo lectura</h1><button id="now">Actualizar</button></header>
+<p id="info">Conectando…</p><main></main><footer><button id="exit">Cerrar sesión</button></footer>
+<script>
+function remainingShield(until) {
+  if (!until || until-Date.now()/1000 > 259200) return "— sin leer";
+  const sec = Math.max(0, Math.floor(until - Date.now()/1000));
+  const two = n => String(Math.floor(n)).padStart(2, '0');
+  return Math.floor(sec/86400)+'d '+two(sec/3600%24)+'h '+two(sec/60%60)+'m '+two(sec%60)+'s';
+}
+function tickShield() {
+  document.querySelectorAll('[data-shield-until]').forEach(el => {
+    el.textContent = remainingShield(Number(el.dataset.shieldUntil));
+  });
+}
+setInterval(tickShield, 1000);
+
+const grid=document.querySelector("main"),info=document.querySelector("#info"),cards=new Map();
+let busy=false;
+async function refresh(){
+ if(busy||document.hidden)return;
+ busy=true;
+ try{
+  const res=await fetch('/api/vista',{cache:'no-store'});
+  if(res.status===401){location.replace('/login?next=/m');return}
+  if(!res.ok)throw Error();
+  const accounts=await res.json();
+  info.textContent=accounts.length+' instancias · Actualización cada 15 s · Toca para ampliar';
+  for(const [id,c] of cards)if(!accounts.some(a=>a.puerto===id)){c.remove();cards.delete(id)}
+  await Promise.all(accounts.map(async a=>{
+    let c=cards.get(a.puerto);
+    if(!c){
+      c=document.createElement('article');c.innerHTML='<b></b><small></small><img alt="Captura del juego"><time></time>';
+      c.querySelector('img').onclick=()=>{c.classList.toggle('big');c.scrollIntoView({block:'nearest'})};grid.append(c);cards.set(a.puerto,c);
+    }
+    c.querySelector('b').textContent=a.nombre;
+    const infoRow=c.querySelector('small');
+    const timer=document.createElement('span');
+    timer.dataset.shieldUntil=Number(a.burbuja)||0;
+    timer.textContent=remainingShield(a.burbuja);
+    infoRow.textContent=(a.simulacion?'Simulación · ':'')+(a.estado||'Sin datos')+' · 🛡 ';
+    infoRow.append(timer);
+    infoRow.append(document.createElement('br'),'Estamina '+(a.estamina?.join(' / ')||'—')+' · Hoy / total · Uniones '+(a.uniones?.join('/')||'—')+' · Victorias '+(a.victorias?.join('/')||'—'));
+    const img=c.querySelector('img'),time=c.querySelector('time'),old=img.src;
+    try{
+      const shot=await fetch('/api/vista/'+a.puerto,{cache:'no-store'});
+      if(shot.status===429)return;
+      if(!shot.ok)throw Error();
+      img.src=URL.createObjectURL(await shot.blob());time.textContent='Captura '+new Date().toLocaleTimeString();
+    }catch{img.removeAttribute('src');time.textContent='Sin captura de Evony'}
+    if(old)URL.revokeObjectURL(old);
+  }));
+ }catch{info.textContent='Sin conexión · Capturas anteriores'}finally{busy=false}
+}
+document.querySelector('#now').onclick=refresh;document.querySelector('#exit').onclick=async()=>{await fetch('/auth/logout',{method:'POST'});location.replace('/login')};
+document.addEventListener('visibilitychange',refresh);setInterval(refresh,15000);refresh()
+</script></html>

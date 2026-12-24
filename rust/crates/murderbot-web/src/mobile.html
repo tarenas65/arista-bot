@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arista Bot">
+<meta name="theme-color" content="#12161c">
+<title>Arista Bot · Control Móvil</title>
+<style>
+  :root {
+    --bg: #12161c;
+    --surface: #1a2029;
+    --surface-2: #212936;
+    --border: #2c3646;
+    --text: #e3e9f2;
+    --text-sec: #9aa7ba;
+    --text-muted: #768499;
+    --ok: #5db87a;
+    --ok-bg: rgba(93, 184, 122, 0.14);
+    --warn: #e0ad52;
+    --warn-bg: rgba(224, 173, 82, 0.14);
+    --err: #e0707a;
+    --err-bg: rgba(224, 112, 122, 0.14);
+    --info: #629ae0;
+    --info-bg: rgba(98, 154, 224, 0.14);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px; line-height: 1.45;
+    padding: max(12px, env(safe-area-inset-top)) 14px max(28px, env(safe-area-inset-bottom));
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 6px 2px 2px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    background: #2f5c9e; color: #f1f6fc; font-weight: 700; font-size: 16px; flex-shrink: 0;
+  }
+  .title { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+  .sub { font-size: 12px; color: var(--text-sec); }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text-sec); white-space: nowrap;
+  }
+  .pill.ok { background: var(--ok-bg); border-color: rgba(93,184,122,0.35); color: #8ad6a2; }
+  .pill.warn { background: var(--warn-bg); border-color: rgba(224,173,82,0.38); color: #f0ca7d; }
+  .pill.err { background: var(--err-bg); border-color: rgba(224,112,122,0.4); color: #f19ba3; }
+  .pill.info { background: var(--info-bg); border-color: rgba(98,154,224,0.38); color: #96beef; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px;
+  }
+  .card.urgent { border-color: rgba(224, 112, 122, 0.55); }
+  .card.caution { border-color: rgba(224, 173, 82, 0.45); }
+
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+  }
+  .stat {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 8px; text-align: center;
+  }
+  .stat-lbl { font-size: 11px; color: var(--text-sec); display: block; }
+  .stat-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .btn {
+    min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-family: inherit; font-size: 14px;
+    font-weight: 600; cursor: pointer; display: inline-flex; align-items: center;
+    justify-content: center; gap: 6px; text-align: center; transition: opacity .15s, transform .1s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-icon { min-height: 36px; padding: 0 11px; font-size: 13px; }
+  .btn-ok { background: #26593a; border-color: #367850; color: #e9f8ee; }
+  .btn-warn { background: #5a431c; border-color: #846328; color: #fcf2dc; }
+  .btn-err { background: #642830; border-color: #8f3a45; color: #fdebed; }
+  .btn-info { background: #244570; border-color: #35639e; color: #ebf3fc; }
+
+  .banner {
+    border-radius: 12px; padding: 12px 14px; font-size: 14px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  }
+  .banner.ok { background: var(--ok-bg); border: 1px solid rgba(93,184,122,0.4); color: #b2e6c2; }
+  .banner.err { background: var(--err-bg); border: 1px solid rgba(224,112,122,0.45); color: #f4b2b8; }
+  .banner.warn { background: var(--warn-bg); border: 1px solid rgba(224,173,82,0.45); color: #f3d28e; }
+  .banner-close {
+    background: transparent; border: 0; color: inherit; font-size: 18px;
+    line-height: 1; padding: 0 4px; cursor: pointer; opacity: 0.8;
+  }
+
+  .err-box {
+    background: var(--err-bg); border: 1px solid rgba(224, 112, 122, 0.38);
+    border-radius: 12px; padding: 12px 14px;
+  }
+  .err-title { font-size: 12px; font-weight: 700; color: #f19ba3; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+  .err-msg { font-size: 13px; color: var(--text); word-break: break-word; }
+  .err-meta { font-size: 12px; color: var(--text-sec); margin-top: 3px; }
+
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; color: var(--text-sec); padding: 2px 2px 0;
+  }
+
+  .acc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .acc-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #647185; flex-shrink: 0; }
+  .dot.on { background: var(--ok); }
+  .dot.err { background: var(--err); }
+  .acc-name { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .shield-row {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 10px; display: flex; align-items: center;
+    justify-content: space-between; gap: 10px;
+  }
+  .shield-main { min-width: 0; }
+  .shield-time { font-size: 16px; font-weight: 700; }
+  .shield-exp { font-size: 12px; color: var(--text-sec); margin-top: 2px; }
+
+  .meta-line { font-size: 12px; color: var(--text-sec); margin-bottom: 10px; word-break: break-word; }
+  .meta-line.err-txt { color: #f0a1a8; }
+
+  .acc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acc-actions .span2 { grid-column: 1 / -1; }
+
+  .foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 4px; font-size: 13px; color: var(--text-muted);
+  }
+  .foot a, .foot button {
+    color: var(--text-sec); background: none; border: 0; padding: 6px 0;
+    font: inherit; cursor: pointer; text-decoration: underline;
+  }
+
+  /* In-page confirmation modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(7, 10, 14, 0.76);
+    display: none; align-items: flex-end; justify-content: center;
+    padding: 16px 14px max(18px, env(safe-area-inset-bottom)); z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 520px; background: var(--surface); border: 1px solid #3a475c;
+    border-radius: 16px; padding: 18px 16px; box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 17px; }
+  .modal p { margin: 0 0 16px; font-size: 14px; color: var(--text-sec); line-height: 1.45; }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  @media (min-width: 560px) {
+    .modal-backdrop { align-items: center; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">A</div>
+        <div>
+          <div class="title">Arista Bot</div>
+          <div class="sub" id="subLine">Cargando estado…</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="pill" id="modePill">—</span>
+        <button class="btn btn-icon" type="button" onclick="refreshNow()" aria-label="Actualizar">↻</button>
+      </div>
+    </header>
+
+    <div id="resultBanner" role="status" aria-live="polite" hidden></div>
+
+    <section class="card" aria-label="Estado general del bot">
+      <div class="summary-grid">
+        <div class="stat">
+          <span class="stat-lbl">Activas</span>
+          <div class="stat-val" id="kRunning">—</div>
+        </div>
+        <div class="stat">
+          <span class="stat-lbl">Online</span>
+          <div class="stat-val" id="kOnline">—</div>
+        </div>
+        <div class="stat">
+          <span class="stat-lbl">Burbuja &lt; 6h</span>
+          <div class="stat-val" id="kLowShield">—</div>
+        </div>
+      </div>
+      <div class="btn-row" style="margin-bottom:8px">
+        <button class="btn btn-err" type="button" onclick="askGlobalStop()">■ Pausar todas</button>
+        <button class="btn btn-ok" type="button" onclick="askGlobalStart()">▶ Reanudar todas</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" type="button" onclick="askScanAll()">🛡 Leer burbujas</button>
+        <button class="btn btn-info" type="button" onclick="askRetryAll()">↻ Reintentar todas</button>
+      </div>
+    </section>
+
+    <section id="lastErrorCard" class="err-box" hidden aria-label="Último error">
+      <div class="err-title">Último error registrado</div>
+      <div class="err-msg" id="lastErrorMsg"></div>
+      <div class="err-meta" id="lastErrorMeta"></div>
+    </section>
+
+    <div class="sec-head">
+      <span>Cuentas y burbujas</span>
+      <span id="svsMeta"></span>
+    </div>
+
+    <section id="accountsList" style="display:grid;gap:12px" aria-label="Listado de cuentas">
+      <div class="card" style="color:var(--text-sec)">Cargando cuentas…</div>
+    </section>
+
+    <footer class="foot">
+      <a href="/?view=desktop">Abrir vista escritorio</a>
+      <button type="button" onclick="logout()">Cerrar sesión</button>
+    </footer>
+  </div>
+
+  <!-- In-page confirmation modal -->
+  <div id="confirmBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal">
+      <h2 id="confirmTitle">Confirmar acción</h2>
+      <p id="confirmBody"></p>
+      <div class="modal-actions">
+        <button class="btn" type="button" id="confirmCancel" onclick="closeConfirm()">Cancelar</button>
+        <button class="btn btn-info" type="button" id="confirmOk" onclick="runConfirmed()">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+function remainingShield(until) {
+  if (!until || until-Date.now()/1000 > 259200) return "— sin leer";
+  const sec = Math.max(0, Math.floor(until - Date.now()/1000));
+  const two = n => String(Math.floor(n)).padStart(2, '0');
+  return Math.floor(sec/86400)+'d '+two(sec/3600%24)+'h '+two(sec/60%60)+'m '+two(sec%60)+'s';
+}
+function tickShield() {
+  document.querySelectorAll('[data-shield-until]').forEach(el => {
+    el.textContent = remainingShield(Number(el.dataset.shieldUntil));
+  });
+}
+setInterval(tickShield, 1000);
+
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let STATE = null;
+let pendingAction = null;
+let busy = false;
+
+function dur(s) {
+  s = Math.max(0, s | 0);
+  const h = (s / 3600) | 0, m = ((s % 3600) / 60) | 0;
+  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}
+
+function showResult(kind, text) {
+  const el = $("#resultBanner");
+  el.className = "banner " + (kind === "ok" ? "ok" : kind === "warn" ? "warn" : "err");
+  el.innerHTML = `<span>${esc(text)}</span><button class="banner-close" type="button" aria-label="Cerrar" onclick="this.parentElement.hidden=true">×</button>`;
+  el.hidden = false;
+}
+
+function formatExpiry(rt) {
+  if (rt.shield_until) {
+    const d = new Date(rt.shield_until * 1000);
+    const now = new Date();
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    const hhmm = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    if (sameDay) return `Caduca hoy a las ${hhmm}`;
+    const ddmm = d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
+    return `Caduca el ${ddmm} a las ${hhmm}`;
+  }
+  if (rt.shield_expires_at) return `Caduca: ${rt.shield_expires_at}`;
+  return "Caducidad sin lectura todavía";
+}
+
+function shieldSeverity(rt) {
+  if (rt.shield_hours === null || rt.shield_hours === undefined) return "unknown";
+  if (rt.shield_hours < 3) return "urgent";
+  if (rt.shield_hours < 6) return "caution";
+  return "ok";
+}
+
+function statusPill(a, r) {
+  if (!r.online) return `<span class="pill err">Sin conexión</span>`;
+  if (r.desconectada) return `<span class="pill err">Desconectada</span>`;
+  if (!r.evony_up) return `<span class="pill warn">Evony cerrado</span>`;
+  if (a.corriendo) return `<span class="pill ok">Corriendo</span>`;
+  return `<span class="pill">Pausado</span>`;
+}
+
+function openConfirm({ title, body, okLabel, okClass, run }) {
+  pendingAction = run;
+  $("#confirmTitle").textContent = title;
+  $("#confirmBody").textContent = body;
+  const okBtn = $("#confirmOk");
+  okBtn.textContent = okLabel || "Confirmar";
+  okBtn.className = "btn " + (okClass || "btn-info");
+  okBtn.disabled = false;
+  $("#confirmCancel").disabled = false;
+  $("#confirmBackdrop").classList.add("open");
+}
+
+function closeConfirm() {
+  if (busy) return;
+  pendingAction = null;
+  $("#confirmBackdrop").classList.remove("open");
+}
+
+async function runConfirmed() {
+  if (!pendingAction || busy) return;
+  busy = true;
+  const okBtn = $("#confirmOk");
+  okBtn.disabled = true;
+  $("#confirmCancel").disabled = true;
+  okBtn.textContent = "Ejecutando…";
+  try {
+    await pendingAction();
+  } catch (err) {
+    showResult("err", "Error de conexión: " + (err?.message || "desconocido"));
+  } finally {
+    busy = false;
+    pendingAction = null;
+    $("#confirmBackdrop").classList.remove("open");
+    await refreshState();
+  }
+}
+
+async function apiPost(url, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: payload !== undefined ? JSON.stringify(payload) : "{}"
+  });
+  if (res.status === 401) {
+    window.location.href = "/login?next=" + encodeURIComponent("/m");
+    throw new Error("Sesión expirada");
+  }
+  const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  return { status: res.status, data };
+}
+
+function askGlobalStop() {
+  openConfirm({
+    title: "Pausar todas las cuentas",
+    body: "Se detendrá el bucle automático en todas las cuentas hasta que vuelvas a reanudarlas.",
+    okLabel: "Sí, pausar todas",
+    okClass: "btn-err",
+    run: async () => {
+      const { data } = await apiPost("/api/todas/detener");
+      if (data.ok) showResult("ok", "✔ Todas las cuentas han quedado pausadas.");
+      else showResult("err", "⚠ " + (data.error || "No se pudo pausar el bot."));
+    }
+  });
+}
+
+function askGlobalStart() {
+  openConfirm({
+    title: "Reanudar todas las cuentas",
+    body: "Se reanudará la ejecución automática de todas las cuentas configuradas.",
+    okLabel: "Sí, reanudar todas",
+    okClass: "btn-ok",
+    run: async () => {
+      const { data } = await apiPost("/api/todas/iniciar");
+      if (data.ok) showResult("ok", "✔ Todas las cuentas han sido reanudadas.");
+      else showResult("err", "⚠ " + (data.error || "No se pudo reanudar el bot."));
+    }
+  });
+}
+
+function askScanAll() {
+  openConfirm({
+    title: "Leer estado de burbujas",
+    body: "Comprobará en modo lectura el temporizador de escudo de todas las cuentas sin gastar objetos ni gemas.",
+    okLabel: "Leer ahora",
+    okClass: "btn-info",
+    run: async () => {
+      const { data } = await apiPost("/api/shields/all");
+      if (typeof data.verified === "number") {
+        showResult("ok", `✔ Escudos leídos: ${data.verified} de ${data.total} cuentas verificadas.`);
+      } else {
+        showResult("err", "⚠ " + (data.error || "No se pudo leer el estado de las burbujas."));
+      }
+    }
+  });
+}
+
+function askRetryAll() {
+  openConfirm({
+    title: "Reintentar conexiones",
+    body: "Reconectará ADB y volverá a comprobar la pantalla y estado de todas las cuentas.",
+    okLabel: "Reintentar",
+    okClass: "btn-info",
+    run: async () => {
+      const { data } = await apiPost("/api/emergencia/reintentar/all");
+      if (data.ok) showResult("ok", data.message || "✔ Reintento completado.");
+      else showResult("warn", "⚠ " + (data.error || data.message || "Algunas cuentas siguen con error."));
+    }
+  });
+}
+
+function askToggleAccount(id, name, running) {
+  openConfirm({
+    title: running ? `Pausar ${name}` : `Reanudar ${name}`,
+    body: running
+      ? `Se pausará la automatización en la cuenta ${name}.`
+      : `Se reanudará la automatización en la cuenta ${name}.`,
+    okLabel: running ? "Pausar" : "Reanudar",
+    okClass: running ? "btn-err" : "btn-ok",
+    run: async () => {
+      const action = running ? "detener" : "iniciar";
+      const { data } = await apiPost(`/api/accion/${action}/${encodeURIComponent(id)}`);
+      if (data.ok) showResult("ok", running ? `✔ ${name} pausada.` : `✔ ${name} reanudada.`);
+      else showResult("err", "⚠ " + (data.error || "Error al cambiar estado."));
+    }
+  });
+}
+
+function askReactivateBubble(id, name, shieldType) {
+  openConfirm({
+    title: `Reactivar burbuja · ${name}`,
+    body: `Abrirá Mejoras de ciudad en ${name} e intentará aplicar un escudo (${shieldType}) respetando el límite de gemas configurado.`,
+    okLabel: "Aplicar burbuja",
+    okClass: "btn-warn",
+    run: async () => {
+      const { data } = await apiPost(`/api/emergencia/burbuja/${encodeURIComponent(id)}`);
+      if (data.ok) showResult("ok", data.message || `✔ Burbuja reactivada en ${name}.`);
+      else showResult("err", "⚠ " + (data.error || "No se pudo reactivar la burbuja."));
+    }
+  });
+}
+
+function askRetryAccount(id, name) {
+  openConfirm({
+    title: `Reintentar tras error · ${name}`,
+    body: `Reconectará ADB para ${name}, refrescará la captura y comprobará si Evony vuelve a responder.`,
+    okLabel: "Reintentar",
+    okClass: "btn-info",
+    run: async () => {
+      const { data } = await apiPost(`/api/emergencia/reintentar/${encodeURIComponent(id)}`);
+      if (data.ok) showResult("ok", data.message || `✔ ${name} recuperada.`);
+      else showResult("err", "⚠ " + (data.error || "El reintento encontró un problema."));
+    }
+  });
+}
+
+function askScanOne(id, name) {
+  openConfirm({
+    title: `Leer burbuja · ${name}`,
+    body: `Comprobará el temporizador actual del escudo en ${name} (solo lectura).`,
+    okLabel: "Leer",
+    okClass: "btn-info",
+    run: async () => {
+      const { data } = await apiPost(`/api/shields/${encodeURIComponent(id)}`);
+      if (data.verified > 0) showResult("ok", `✔ Escudo de ${name} actualizado.`);
+      else showResult("warn", `⚠ No se pudo leer el temporizador de escudo en ${name}.`);
+    }
+  });
+}
+
+async function logout() {
+  try {
+    await fetch("/auth/logout", { method: "POST", headers: { "Accept": "application/json" } });
+  } finally {
+    window.location.href = "/login?next=%2Fm";
+  }
+}
+
+function render(state) {
+  const insts = state.instancias || [];
+  const cfg = state.config || {};
+  const running = insts.filter(x => x.config.corriendo).length;
+  const online = insts.filter(x => x.runtime.online).length;
+  const lowShield = insts.filter(x => x.runtime.shield_hours !== null && x.runtime.shield_hours < 6).length;
+
+  $("#subLine").textContent = `Activo ${dur(state.uptime_seg || 0)} · actualizado ${new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+  const mp = $("#modePill");
+  mp.textContent = cfg.dry_run ? "DRY-RUN" : "LIVE";
+  mp.className = "pill " + (cfg.dry_run ? "warn" : "ok");
+
+  $("#kRunning").textContent = `${running}/${insts.length}`;
+  $("#kOnline").textContent = `${online}/${insts.length}`;
+  const kLow = $("#kLowShield");
+  kLow.textContent = String(lowShield);
+  kLow.style.color = lowShield > 0 ? "var(--warn)" : "var(--ok)";
+  $("#svsMeta").textContent = cfg.svs ? "SvS activo" : "SvS inactivo";
+
+  const errCard = $("#lastErrorCard");
+  if (state.last_error) {
+    errCard.hidden = false;
+    $("#lastErrorMsg").textContent = state.last_error.msg || "";
+    $("#lastErrorMeta").textContent = `${state.last_error.cuenta || "SISTEMA"} · ${state.last_error.hora || ""}`;
+  } else {
+    errCard.hidden = true;
+  }
+
+  // Sort accounts so urgent/disconnected/low-shield accounts appear first.
+  const sorted = [...insts].sort((a, b) => {
+    const score = x => {
+      if (x.runtime.desconectada || !x.runtime.online) return 0;
+      const sev = shieldSeverity(x.runtime);
+      if (sev === "urgent") return 1;
+      if (sev === "caution") return 2;
+      if (x.last_error) return 3;
+      return 4;
+    };
+    const d = score(a) - score(b);
+    return d !== 0 ? d : (a.config.puerto - b.config.puerto);
+  });
+
+  if (!sorted.length) {
+    $("#accountsList").innerHTML = `<div class="card" style="color:var(--text-sec)">No hay cuentas configuradas.</div>`;
+    return;
+  }
+
+  $("#accountsList").innerHTML = sorted.map(item => {
+    const a = item.config;
+    const r = item.runtime;
+    const sev = shieldSeverity(r);
+    const cardCls = (!r.online || r.desconectada || sev === "urgent") ? "urgent" : (sev === "caution" ? "caution" : "");
+    const shColor = sev === "urgent" ? "var(--err)" : sev === "caution" ? "var(--warn)" : sev === "ok" ? "var(--ok)" : "var(--text-sec)";
+    const shieldTxt = remainingShield(r.shield_until);
+    const expiryTxt = formatExpiry(r);
+    const errLine = item.last_error
+      ? `<div class="meta-line err-txt">Último aviso (${esc(item.last_error.hora)}): ${esc(item.last_error.msg)}</div>`
+      : `<div class="meta-line">Última acción: ${esc(r.last_action || "—")} · ${esc(r.updated_at || "")}</div>`;
+    const shieldType = (a.tareas && a.tareas.escudo && a.tareas.escudo.tipo) || "24h";
+    const idJs = JSON.stringify(a.id);
+    const nameJs = JSON.stringify(a.nombre);
+    const typeJs = JSON.stringify(shieldType);
+
+    return `
+      <article class="card ${cardCls}">
+        <div class="acc-head">
+          <div class="acc-left">
+            <span class="dot ${(!r.online || r.desconectada) ? "err" : (a.corriendo ? "on" : "")}"></span>
+            <span class="acc-name">${esc(a.nombre)}</span>
+          </div>
+          ${statusPill(a, r)}
+        </div>
+
+        <div class="shield-row">
+          <div class="shield-main">
+            <div class="shield-time" style="color:${shColor}">🛡 <span data-shield-until="${Number(r.shield_until)||0}">${esc(shieldTxt)}</span></div>
+            <div class="shield-exp">${esc(expiryTxt)} · tipo ${esc(shieldType)}</div>
+          </div>
+          <button class="btn btn-icon" type="button" onclick='askScanOne(${idJs}, ${nameJs})'>Leer</button>
+        </div>
+
+        ${errLine}
+
+        <div class="acc-actions">
+          <button class="btn ${a.corriendo ? "btn-err" : "btn-ok"}" type="button"
+            onclick='askToggleAccount(${idJs}, ${nameJs}, ${a.corriendo ? "true" : "false"})'>
+            ${a.corriendo ? "■ Pausar" : "▶ Reanudar"}
+          </button>
+          <button class="btn btn-info" type="button"
+            onclick='askRetryAccount(${idJs}, ${nameJs})'>
+            ↻ Reintentar
+          </button>
+          <button class="btn btn-warn span2" type="button"
+            onclick='askReactivateBubble(${idJs}, ${nameJs}, ${typeJs})'>
+            🛡 Reactivar burbuja (${esc(shieldType)})
+          </button>
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+async function refreshState() {
+  if ($("#confirmBackdrop").classList.contains("open")) return;
+  try {
+    const res = await fetch("/api/estado", { headers: { "Accept": "application/json" } });
+    if (res.status === 401) {
+      window.location.href = "/login?next=" + encodeURIComponent("/m");
+      return;
+    }
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    STATE = await res.json();
+    render(STATE);
+  } catch (e) {
+    $("#subLine").textContent = "Sin respuesta del servidor local…";
+  }
+}
+
+function refreshNow() {
+  refreshState().then(() => showResult("ok", "Estado actualizado."));
+}
+
+refreshState();
+setInterval(refreshState, 6000);
+</script>
+</body>
+</html>

@@ -11,7 +11,7 @@ __pycache__/
 
 # Local runtime state & custom templates (never commit personal accounts)
 accounts.json
-accounts_rust.json
+accounts_rust*.json
 templates_custom/
 *.log
 
@@ -21,3 +21,6 @@ templates_custom/
 *.enc
 .enc_key
 .secret
+*.secret
+collective-keys.json
+panel-token.txt
