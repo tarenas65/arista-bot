@@ -44,6 +44,24 @@ Se optimizó el consumo: el OCR usa dos procesos en vez de tres, las cuentas se 
 
 Falta validar visualmente el diseño consolidado y revisar TOM FARM del colectivo 397 como buscadora sin iniciar ataques, con el centro de alianza o ciudad y un radio inicial de ejemplo de 200 km. Mantener la cola por colectivo, una única reserva por objetivo, caducidad de 30 minutos y retirada por victoria verificada. No activar marchas reales en la prueba de simulación.
 
+## Lista final
+
+### Cambios terminados
+- Versión v0.2.0 compilada, etiquetada y publicada.
+- Diseño compacto inspirado en Evonex.
+- Campos duplicados retirados y generales por cuenta separados.
+- Desplegables militar y de servicio por cuenta.
+- Consumo reducido de OCR, capturas y refresco.
+- Ejecutable con icono y accesos directos.
+- Instalador NSIS limpio probado sin cuentas ni colectivos.
+
+### Pendiente manual
+- Validar el diseño y el guardado por cuenta.
+- Configurar TOM FARM sin iniciar rallies.
+- Validar centro, radio, escala y navegación fuera de pantalla.
+- Probar varios iniciadores y la separación de servidores.
+- Verificar en Evony marchas, Rally Monthly Card y THOMAS ROD.
+
 ## Actualización del 25 de diciembre · Entidades y guardado
 
 - En Jefes y entidades hay autoguardado por cuenta y lista, reintento, guardar cambios y guardar todo para borradores pendientes en modo manual. La plantilla incluye las dos listas y se aplica a una instancia elegida.
