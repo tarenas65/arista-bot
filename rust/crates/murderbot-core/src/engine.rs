@@ -99,6 +99,7 @@ pub struct EngineState {
     // They are populated by the panel/web layer, not by the engine.
     pub collectives: HashMap<String, CollectiveConfig>,
     pub queues: CollectiveQueues,
+    pub dry_queues: CollectiveQueues,
     pub entities: crate::entities::Inbox,
     pub viking_notices: Notices,
     // RECONSTRUIDO: per-account async locks for `lock_device` below
@@ -150,13 +151,14 @@ impl BotEngine {
             runtime: HashMap::new(),
             shots_jpeg: HashMap::new(),
             raw_frames: HashMap::new(),
-            logs: VecDeque::with_capacity(400),
+            logs: VecDeque::with_capacity(200),
             started_at: Local::now().timestamp(),
             last_task_ts: HashMap::new(),
             pidof_cache: HashMap::new(),
             // RECONSTRUIDO: see the EngineState fields above.
             collectives: HashMap::new(),
             queues: CollectiveQueues::default(),
+            dry_queues: CollectiveQueues::default(),
             entities: Default::default(),
             viking_notices: Notices::default(),
             device_locks: HashMap::new(),
@@ -750,7 +752,7 @@ impl BotEngine {
                 Vec::new()
             }
         };
-        let jpeg = frame.to_jpeg(72)?;
+        let jpeg = frame.to_jpeg(55)?;
 
         let low = i18n::join_tokens(&toks);
         let disconnected = i18n::has_any(&low, "disconnect");
@@ -1023,8 +1025,26 @@ impl BotEngine {
         let mut text=i18n::join_tokens(&tokens);
         let mut expected=None;
         let mut ticket=None;
-        let scouting = p.buscar && acc.capabilities.can_scout();
+        let scouting = if p.buscar && acc.capabilities.can_scout(){
+            let st=self.state.read().await;
+            co::validate_membership(acc,&st.collectives).ok().and_then(|g|crate::setter_route::scout(&st.accounts,g)).is_some_and(|a|a.id==acc.id)
+        }else{false};
         let setter = p.crear && acc.capabilities.can_start_any();
+        let destination=if setter && acc.collective_id.is_some(){
+            let state=self.state.read().await;
+            let Ok(col)=co::validate_membership(acc,&state.collectives) else{return 0};
+            crate::setter_route::next(&state.queues,col,acc,&state.config.catalogo_jefes,Local::now().timestamp())
+        }else{None};
+        if let Some(b)=&destination {
+            if op::exact(&tokens,&["rally","iniciar rally","alliance war","guerra de alianza"]).is_none() &&
+              i18n::target_coords(&tokens)!=Some((b.x,b.y)) {
+                let Some(map)=self.go_to_boss(acc,cli,&tokens,b).await else{
+                    self.log(&acc.nombre,format!("Auto Setter · pendiente {} Nv.{} · X {} Y {} · abre el mapa o el cuadro de coordenadas",b.boss_type,b.tier,b.x,b.y)).await;
+                    return 0
+                };
+                tokens=map;text=i18n::join_tokens(&tokens);
+            }
+        }
         if (scouting || setter) && (i18n::is_worldmap(&tokens)||i18n::parse_map_coords(&tokens).is_some()) &&
             op::exact(&tokens,&["rally","iniciar rally","alliance war","guerra de alianza"]).is_none(){
             if scouting {
@@ -1051,8 +1071,10 @@ impl BotEngine {
             let pending = st.queues.list_prioritized(&col);
             let point=tokens.iter().filter(|t|t.conf>=0.88).filter_map(|t|{
                 if !crate::entities::visible(std::slice::from_ref(t),&st.config.catalogo_entidades).is_empty(){return None}
-                let tier=co::check_target_text(acc,&col,catalog,BossListKind::Autosetter,&t.text).ok()?;
+                let tier=if scouting && destination.is_none(){crate::setter_route::source_tier(&st,acc,&col,&t.text)?}
+                else {co::check_target_text(acc,&col,catalog,BossListKind::Autosetter,&t.text).ok()?};
                 let boss=co::resolve_catalog_boss(&t.text,catalog)?.id.clone();
+                if destination.as_ref().is_some_and(|b|b.boss_type!=boss || b.tier!=tier){return None}
                 let priority=pending.iter().position(|b| b.status==co::BossStatus::Pending && b.tier==tier && b.boss_type==boss);
                 if !scouting && priority.is_none(){return None}
                 Some((tier,boss,t.x,t.y,priority.unwrap_or(usize::MAX)))
@@ -1080,7 +1102,8 @@ impl BotEngine {
             let catalog=&st.config.catalogo_jefes;
             let mut candidates=tokens.iter().filter(|t|t.conf>=0.85).filter_map(|t|{
                 if !crate::entities::visible(std::slice::from_ref(t),&st.config.catalogo_entidades).is_empty(){return None}
-                let tier=co::check_target_text(acc,&col,catalog,BossListKind::Autosetter,&t.text).ok()?;
+                let tier=if scouting && destination.is_none(){crate::setter_route::source_tier(&st,acc,&col,&t.text)?}
+                else {co::check_target_text(acc,&col,catalog,BossListKind::Autosetter,&t.text).ok()?};
                 let entry=co::resolve_catalog_boss(&t.text,catalog)?;
                 Some((entry,tier,co::parse_viking_difficulty(&t.text)))
             });
@@ -1089,24 +1112,28 @@ impl BotEngine {
             if candidates.any(|(other,n,_)|other.id!=boss || n!=tier) || expected.is_some_and(|v|v!=(boss.clone(),tier)){return 0}
             drop(st);
             let xy=i18n::target_coords(&tokens);
+            if destination.as_ref().is_some_and(|b|b.boss_type!=boss || b.tier!=tier || Some((b.x,b.y))!=xy || b.difficulty.as_deref()!=diff){return 0}
             if scouting || acc.collective_id.as_ref().is_some_and(|s|!s.is_empty()) {
                 let Some((cx,cy))=xy else {return 0};
                 let mut state=self.state.write().await;
                 let Ok(mut group)=co::validate_membership(acc,&state.collectives).cloned() else {return 0};
                 let now=Local::now().timestamp();
                 state.queues.purge_expired(&group.id,now);
-                if scouting {
+                if scouting && destination.is_none() {
                     let Some(zone)=bh.zona_busqueda.as_ref() else {return 0};
                     if !zone.contains(cx,cy){return 0}
                     // The selected scout origin replaces the legacy hive-only distance filter.
                     group.filtros.hive_x=Some(zone.x);
                     group.filtros.hive_y=Some(zone.y);
                     group.filtros.distancia_max=i32::from(zone.radio_km);
-                    let _=state.queues.enqueue_with_difficulty(&group,&acc.server_id,&boss,tier,diff,cx,cy,
+                    let result=state.queues.enqueue_with_difficulty(&group,&acc.server_id,&boss,tier,diff,cx,cy,
                         co::BossSource::VisualScout,&acc.nombre,Some(1800),now);
+                    if let Err(reason)=result {
+                        drop(state);self.log(&acc.nombre,format!("Buscador · {reason}")).await;return 0
+                    }
                 }
                 let pending=state.queues.list(&group.id).into_iter().find(|b|
-                    b.boss_type==boss && b.tier==tier && (b.x,b.y)==(cx,cy) && b.status==co::BossStatus::Pending);
+                    b.boss_type==boss && b.tier==tier && b.difficulty.as_deref()==diff && (b.x,b.y)==(cx,cy) && b.status==co::BossStatus::Pending && destination.as_ref().is_none_or(|d|d.id==b.id));
                 drop(state);
                 if let Some(item)=pending {
                     if !setter {
@@ -1119,7 +1146,11 @@ impl BotEngine {
                 let Some((cx,cy))=xy else{return 0};
                 if (f64::from(cx)-f64::from(hx)).hypot(f64::from(cy)-f64::from(hy))>bh.radio_alianza as f64{return 0}
             }
-            if !setter {return 0}
+            if !setter || co::check_instance_boss_allowed_for_list(acc,&col,&self.state.read().await.config.catalogo_jefes,BossListKind::Autosetter,&boss,tier,diff).is_err(){return 0}
+            if !crate::setter_route::can_afford(acc,&col,&boss,tier,diff){
+                self.log(&acc.nombre,format!("Auto Setter · {boss} Nv.{tier} queda disponible, poder insuficiente o sin formación válida")).await;
+                return 0
+            }
             if p.una_t1{
                 if !acc.capabilities.can_start_t1(){return 0}
                 (None,bh.preset)
@@ -1289,9 +1320,36 @@ impl BotEngine {
                         let detail=crate::operations::exact(&ts,&["rally","iniciar rally","alliance war","guerra de alianza"]).is_some();
                         if let Some((x,y))=i18n::target_coords(&ts).filter(|_|detail) {
                             msg.push_str(&format!(" · Ficha ({x},{y}) {}",if zone.contains(x,y) {"dentro del radio"} else {"fuera del radio"}));
+                            if zone.contains(x,y) && !crate::collectives::is_player_or_city_card(&ts) {
+                                use crate::collectives as co;
+                                let mut state=self.state.write().await;
+                                if let Ok(mut group)=co::validate_membership(&acc,&state.collectives).cloned(){
+                                    let cat=&state.config.catalogo_jefes;
+                                    let mut targets=ts.iter().filter(|t|t.conf>=0.85).filter_map(|t|{
+                                        let tier=crate::setter_route::source_tier(&state,&acc,&group,&t.text)?;
+                                        Some((co::resolve_catalog_boss(&t.text,cat)?.id.clone(),tier,co::parse_viking_difficulty(&t.text)))
+                                    });
+                                    if let Some((boss,tier,diff))=targets.next().filter(|_|targets.next().is_none()){
+                                        group.filtros.hive_x=Some(zone.x);group.filtros.hive_y=Some(zone.y);
+                                        group.filtros.distancia_max=i32::from(zone.radio_km);
+                                        match state.dry_queues.enqueue_with_difficulty(&group,&acc.server_id,&boss,tier,diff,x,y,co::BossSource::VisualScout,&acc.nombre,Some(1800),Local::now().timestamp()){
+                                            Ok(_)=>msg.push_str(&format!(" · En cola de prueba {boss} Nv.{tier}")),
+                                            Err(e)=>msg.push_str(&format!(" · {e}"))
+                                        }
+                                    }else{msg.push_str(" · Ningún Auto Setter eligió ese jefe y nivel, o ficha ambigua")}
+                                }else{msg.push_str(" · Colectivo no válido")}
+                            }
                         }else{msg.push_str(" · Sin ficha con coordenadas verificadas")}
                     }
                 }else{msg.push_str(" · Falta configurar el centro de búsqueda")}
+            }
+            if acc.tareas.operaciones.crear {
+                let st=self.state.read().await;
+                if let Ok(group)=crate::collectives::validate_membership(&acc,&st.collectives) {
+                    if let Some(b)=crate::setter_route::next(&st.dry_queues,group,&acc,&st.config.catalogo_jefes,Local::now().timestamp()){
+                        msg.push_str(&format!(" · Auto Setter iría a {} Nv.{} X {} Y {} sin enviar",b.boss_type,b.tier,b.x,b.y));
+                    }else{msg.push_str(" · Auto Setter sin objetivo compatible. Revisa cola, permisos, lista y marchas")}
+                }
             }
             if acc.tareas.regalos.activa {
                 msg = format!("{} · recogería regalo", msg);
@@ -1441,7 +1499,7 @@ impl BotEngine {
         tokio::spawn(async move {
             let ocr_errs = self.ocr.warmup_all().await;
             if ocr_errs.is_empty() {
-                self.log("SISTEMA", "✔ Motor OCR listo (3 workers en paralelo)").await;
+                self.log("SISTEMA", "✔ Motor OCR listo (2 workers de bajo consumo)").await;
             } else {
                 for err in ocr_errs {
                     self.log("SISTEMA", format!("❌ Error iniciando OCR ({})", err)).await;
@@ -1456,6 +1514,7 @@ impl BotEngine {
                     state.history.rollover(&mut state.runtime,Local::now().date_naive().to_string());
                     let now = Local::now().timestamp();
                     st.queues.sweep(now);
+                    st.dry_queues.sweep(now);
                     st.entities.sweep(now);
                     let ids: Vec<String> = st
                         .accounts
@@ -1482,8 +1541,8 @@ impl BotEngine {
                         due.push(id);
                     }
                 }
-                // Run up to 3 accounts concurrently via Tokio
-                for chunk in due.chunks(3) {
+                // Limit simultaneous account work to keep OCR and emulator memory bounded.
+                for chunk in due.chunks(2) {
                     let mut futs = Vec::new();
                     for id in chunk {
                         let eng = self.clone();

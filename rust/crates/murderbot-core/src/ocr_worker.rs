@@ -1,6 +1,6 @@
-//! Parallel 3-process binary-piped RapidOCR worker pool for Arista Bot.
+//! Parallel 2-process binary-piped RapidOCR worker pool for Arista Bot.
 //!
-//! Runs 3 independent persistent `ocr_daemon.py` processes in parallel (zero Python GIL
+//! Runs 2 independent persistent `ocr_daemon.py` processes in parallel (zero Python GIL
 //! contention, zero single-Mutex queue bottleneck, zero disk I/O), with:
 //!   - `read_hud(&frame)` -> fast stitched top+bottom status/shield scan (~150ms)
 //!   - `read_raw(&frame, box_xy)` -> explicit ROI or full-frame scan
@@ -19,7 +19,7 @@ use tokio::sync::Mutex;
 
 const MAGIC_FULL: u32 = 0x4F43_5231; // "OCR1"
 const MAGIC_HUD: u32 = 0x4F43_5232;  // "OCR2"
-const POOL_SIZE: usize = 3;
+const POOL_SIZE: usize = 2;
 
 struct WorkerProc {
     _child: Child,
@@ -49,7 +49,7 @@ impl OcrWorker {
         }
     }
 
-    /// Pre-warm all 3 OCR processes in parallel at startup; returns any startup error messages.
+    /// Pre-warm both OCR processes in parallel at startup; returns any startup error messages.
     pub async fn warmup_all(&self) -> Vec<String> {
         let mut futs = Vec::new();
         for idx in 0..self.slots.len() {

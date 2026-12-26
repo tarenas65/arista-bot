@@ -96,6 +96,13 @@ pub struct RallyTask {
     /// Generales que valen como "estamina" (p. ej. Nathaniel Greene).
     #[serde(default)]
     pub generales_estamina: Vec<String>,
+    /// Configuración militar independiente para cada cuenta/marcha.
+    #[serde(default = "default_configuracion_militar")]
+    pub configuracion_militar: String,
+    /// Configuración de servicio independiente para tareas de estamina,
+    /// recolección, ayuda o entrenamiento.
+    #[serde(default = "default_configuracion_servicio")]
+    pub configuracion_servicio: String,
     /// Si es true, el asistente también puede salir de favoritos.
     #[serde(default)]
     pub usar_asistente_favorito: bool,
@@ -124,6 +131,12 @@ fn default_general_asistente() -> String {
 fn default_fallback_sin_general() -> String {
     "sin_general".into()
 }
+fn default_configuracion_militar() -> String {
+    "caballeria".into()
+}
+fn default_configuracion_servicio() -> String {
+    "estamina".into()
+}
 
 impl Default for RallyTask {
     fn default() -> Self {
@@ -142,6 +155,8 @@ impl Default for RallyTask {
             general_asistente_union: default_general_asistente(),
             fallback_sin_general: default_fallback_sin_general(),
             generales_estamina: Vec::new(),
+            configuracion_militar: default_configuracion_militar(),
+            configuracion_servicio: default_configuracion_servicio(),
             usar_asistente_favorito: false,
             usar_generales_favoritos: false,
             use_builtin_autojoin: false,
@@ -194,6 +209,19 @@ impl RallyTask {
             "manual".into()
         } else {
             "preset".into()
+        };
+        self.configuracion_militar = match self.configuracion_militar.trim().to_ascii_lowercase().as_str() {
+            "tierra" => "tierra".into(),
+            "arqueros" => "arqueros".into(),
+            "asedio" => "asedio".into(),
+            _ => "caballeria".into(),
+        };
+        self.configuracion_servicio = match self.configuracion_servicio.trim().to_ascii_lowercase().as_str() {
+            "recoleccion" => "recoleccion".into(),
+            "ayuda" => "ayuda".into(),
+            "entrenamiento" => "entrenamiento".into(),
+            "escudo" => "escudo".into(),
+            _ => "estamina".into(),
         };
         let fb = self.fallback_sin_general.trim().to_ascii_lowercase();
         self.fallback_sin_general = if fb == "favorito" {
@@ -354,10 +382,12 @@ impl BossHuntTask {
                 .then(|| (f.clone(), self.preset))
         };
         if counter.is_some() && !self.pan_automatico.contains(boss) {
-            return custom();
+            let (f,slot)=custom()?;
+            return Some((f.sized_march(f.cantidad,power,margin)?,slot));
         }
         if counter.is_none() && !self.formaciones.keys().any(|k| Self::march_slot(k)) {
-            return custom();
+            let (f,slot)=custom()?;
+            return Some((f.sized_march(f.cantidad,power,margin)?,slot));
         }
         (1..=6).filter_map(|slot| {
             let key = Self::march_key(slot);

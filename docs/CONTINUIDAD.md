@@ -26,13 +26,25 @@
 - [ ] Pendiente de validar en Evony el origen, los tiempos y la navegación a objetivos fuera de pantalla. La versión que está abierta sigue siendo la de Auto Setter anterior a los cambios de la cola.
 ## Retomar desde otra conversación
 
-Punto de guardado local del código en la rama **avance/auto-setter-marchas-pan**, commit **50bba42**. Auto Setter está en GitHub. La cola y el radio están en local. Pasaron 81 pruebas y se compiló en desarrollo. El panel abierto usa la compilación anterior. No se hicieron pruebas de envío en el juego.
+Punto de guardado local del código en la rama **avance/auto-setter-marchas-pan**, commit **50bba42**. Auto Setter está en GitHub. La cola y el radio están en local. Pasaron 81 pruebas y se compiló en desarrollo. No se hicieron pruebas de envío en el juego.
 
-Siguiente paso: compilar en release, verificar el acceso anclado y abrir en simulación. Revisar TOM FARM del colectivo 397 como buscadora sin iniciar ataques, centro de la alianza o ciudad de la buscadora y radio de ejemplo de 200 km. Falta implementar el salto a coordenadas fuera de pantalla y validar la escala. Mantener la cola por colectivo, una única reserva por objetivo, caducidad de 30 minutos y retirada por victoria verificada. No activar marchas reales en la prueba de simulación.
+Actualización técnica del 26 de diciembre: se compiló release y se instaló `release/arista-bot.exe`. Las pruebas actuales del núcleo completaron 77 casos sin fallos. El ejecutable fue arrancado temporalmente en modo seco y respondió en `127.0.0.1:8800` con HTTP protegido; el proceso ya fue detenido.
+
+Se consolidaron los campos duplicados del panel: la zona de búsqueda se mantiene una sola vez en la pestaña Búsqueda, los generales de unión se mantienen una sola vez en Guerra y las coordenadas Hive antiguas dejaron de mostrarse junto a la zona nueva. Las nueve cuentas fueron detectadas por el JSON: TOMAS R3, THOMAS ROD, SANMAN CHEFI, SANDMAN TOM, TAMUM 397, LINK 66, TOM Jr, TOM FARM y NIJIIMA.
+
+Versión 0.2.0.
+
+Se actualizó el estilo general hacia una consola oscura compacta inspirada en las referencias Evonex: barra lateral estrecha, tarjetas de instancia más pequeñas, cuatro columnas en escritorio y botones de acción reducidos sin cambiar las funciones.
+
+Se añadieron en Guerra desplegables independientes para general principal, general asistente, configuración militar y configuración de servicio. La configuración se guarda por cuenta sin mezclar ambos apartados.
+
+Se optimizó el consumo: el OCR usa dos procesos en vez de tres, las cuentas se ejecutan por lotes de dos, las capturas JPEG tienen menor peso y el panel deja de consultar cada 6 segundos para hacerlo cada 15 cuando está visible. La versión release incluye el icono "A" y tiene accesos directos en escritorio e Inicio; Windows puede requerir que el usuario confirme manualmente el anclado permanente a la barra de tareas.
+
+Falta validar visualmente el diseño consolidado y revisar TOM FARM del colectivo 397 como buscadora sin iniciar ataques, con el centro de alianza o ciudad y un radio inicial de ejemplo de 200 km. Mantener la cola por colectivo, una única reserva por objetivo, caducidad de 30 minutos y retirada por victoria verificada. No activar marchas reales en la prueba de simulación.
 
 ## Actualización del 25 de diciembre · Entidades y guardado
 
 - En Jefes y entidades hay autoguardado por cuenta y lista, reintento, guardar cambios y guardar todo para borradores pendientes en modo manual. La plantilla incluye las dos listas y se aplica a una instancia elegida.
 - Recoger entidades muestra hallazgos del colectivo, permite filtrar, reservar, liberar y confirmar recogida manual. No envía marchas ni compra. La cola vive en memoria, caduca a los 30 minutos y se pierde al reiniciar.
 - Con búsqueda habilitada, colectivo válido y zona configurada se leen nombres marcados en cualquiera de las dos listas con coordenadas visibles. No hay recorrido automático del mapa. Validar las etiquetas y la asociación de coordenadas en capturas reales antes de usarlo.
-- Pasaron 83 pruebas de Rust y las comprobaciones aisladas del panel. Tom Farm estaba en ciudad, sin búsqueda activa ni centro. Siguen pendientes actualizar el ejecutable en uso y probar sobre mapa en simulación. No iniciar tareas reales.
+- Pasaron 83 pruebas de Rust y las comprobaciones aisladas del panel. Tom Farm estaba en ciudad, sin búsqueda activa ni centro. El ejecutable release fue actualizado el 26 de diciembre; falta abrirlo y verificarlo sobre mapa en simulación sin iniciar tareas reales.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111722">
-<title>Arista Bot · Panel Rápido</title>
+<title>Arista Bot · Panel Rápido v0.2.0</title>
 <style>
   /* Paleta ligera, contrastada y menos cansada para la vista (sin librerías externas) */
   :root {
@@ -34,7 +34,7 @@
     --ant-radius-lg: 14px;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: var(--ant-bg-layout); color: var(--ant-text); }
+  html, body { margin: 0; padding: 0; background: radial-gradient(circle at 72% -10%, rgba(59,130,246,0.12), transparent 32%), var(--ant-bg-layout); color: var(--ant-text); }
   body {
     font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
     font-size: 14px; line-height: 1.45;
@@ -43,7 +43,7 @@
 
   /* Barra lateral */
   .ant-sider {
-    width: 244px; background: var(--ant-bg-sider); border-right: 1px solid var(--ant-border-sec);
+    width: 224px; background: linear-gradient(180deg, #172235 0%, #111827 100%); border-right: 1px solid var(--ant-border-sec);
     display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; flex-shrink: 0;
   }
   .ant-brand {
@@ -81,7 +81,7 @@
   /* Contenedor principal y cabecera */
   .ant-layout { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .ant-header {
-    min-height: 62px; padding: 10px 22px; background: var(--ant-bg-sider);
+    min-height: 54px; padding: 7px 18px; background: rgba(22,31,46,0.94); backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--ant-border-sec); display: flex; align-items: center;
     justify-content: space-between; gap: 12px; flex-wrap: wrap; position: sticky; top: 0; z-index: 20;
   }
@@ -91,7 +91,8 @@
 
   /* Botones grandes y cómodos */
   .ant-btn {
-    min-height: 38px; padding: 0 15px; border-radius: 9px; border: 1px solid var(--ant-border);
+    min-height: 34px; padding: 0 12px;
+border-radius: 9px; border: 1px solid var(--ant-border);
     background: var(--ant-bg-elevated); color: var(--ant-text); font-family: inherit;
     font-size: 13.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center;
     justify-content: center; gap: 7px; transition: background .12s, border-color .12s, transform .08s; white-space: nowrap;
@@ -107,8 +108,8 @@
   .ant-btn-success:hover { filter: brightness(1.08); color: #fff; border-color: #4ade80; }
   .ant-btn-warn { background: linear-gradient(135deg, #d97706, #f59e0b); border-color: #f59e0b; color: #111722; }
   .ant-btn-warn:hover { filter: brightness(1.08); color: #111722; }
-  .ant-btn-sm { min-height: 32px; padding: 0 11px; font-size: 12.5px; border-radius: 8px; }
-  .ant-btn-lg { min-height: 44px; padding: 0 18px; font-size: 15px; border-radius: 10px; }
+  .ant-btn-sm { min-height: 29px; padding: 0 9px; font-size: 12px; border-radius: 7px; }
+  .ant-btn-lg { min-height: 38px; padding: 0 14px; font-size: 14px; border-radius: 9px; }
   .ant-btn-block { width: 100%; }
 
   /* Etiquetas */
@@ -160,23 +161,27 @@
   .overview-cols { display: grid; grid-template-columns: 1fr 310px; gap: 16px; align-items: start; }
   @media (max-width: 1180px) { .overview-cols { grid-template-columns: 1fr; } }
 
-  .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(305px, 1fr)); gap: 14px; }
+  .acc-grid { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)); gap: 12px; }
+  @media (max-width: 1380px) { .acc-grid { grid-template-columns: repeat(3, minmax(230px, 1fr)); } }
+  @media (max-width: 1020px) { .acc-grid { grid-template-columns: repeat(2, minmax(220px, 1fr)); } }
+  @media (max-width: 680px) { .acc-grid { grid-template-columns: 1fr; } }
   .acc-card {
-    background: var(--ant-bg-container); border: 1px solid var(--ant-border);
-    border-radius: var(--ant-radius-lg); overflow: hidden; display: flex; flex-direction: column;
-    transition: border-color .15s, box-shadow .15s;
+    background: linear-gradient(145deg, rgba(31,43,66,0.96), rgba(25,36,56,0.96)); border: 1px solid rgba(75,98,137,0.72);
+    border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;
+    transition: border-color .15s, box-shadow .15s, transform .15s;
   }
+  .acc-card:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(5,12,24,0.22); }
   .acc-card:hover { border-color: #4b6289; }
   .acc-card.running { border-color: rgba(34,197,94,0.65); box-shadow: 0 0 0 1px rgba(34,197,94,0.2); }
   .acc-card.has-err { border-color: rgba(244,63,94,0.55); }
   .acc-card.editing { grid-column: 1 / -1; }
   .acc-head {
-    padding: 12px 14px; border-bottom: 1px solid var(--ant-border-sec);
+    padding: 10px 12px; border-bottom: 1px solid var(--ant-border-sec);
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    background: rgba(255,255,255,0.02);
+    background: linear-gradient(90deg, rgba(59,130,246,0.08), transparent);
   }
   .acc-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
-  .acc-name { font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acc-name { font-weight: 750; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.1px; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #64748b; flex-shrink: 0; }
   .dot.on { background: var(--ant-success); box-shadow: 0 0 8px rgba(34,197,94,0.7); }
   .dot.err { background: var(--ant-error); }
@@ -200,7 +205,7 @@
   .shot-tl { position: absolute; top: 8px; left: 8px; }
   .shot-tr { position: absolute; top: 8px; right: 8px; }
 
-  .acc-body { padding: 12px 14px; display: grid; gap: 10px; flex: 1; }
+  .acc-body { padding: 9px 10px; display: grid; gap: 7px; flex: 1; }
 
   /* Selector rápido de modo */
   .ant-segmented {
@@ -208,7 +213,8 @@
     background: var(--ant-bg-layout); padding: 4px; border-radius: 9px; border: 1px solid var(--ant-border-sec);
   }
   .ant-seg-btn {
-    border: 0; border-radius: 7px; padding: 7px 6px; font-size: 12.5px; font-weight: 600;
+    border: 0; border-radius: 6px; padding: 5px 4px; font-size: 11.5px;
+font-weight: 600;
     background: transparent; color: var(--ant-text-sec); cursor: pointer; font-family: inherit; transition: all .12s;
   }
   .ant-seg-btn:hover { color: var(--ant-text); }
@@ -221,7 +227,7 @@
 
   .pills { display: flex; flex-wrap: wrap; gap: 6px; }
   .acc-foot {
-    padding: 10px 14px; border-top: 1px solid var(--ant-border-sec); background: var(--ant-bg-sider);
+    padding: 8px 10px; border-top: 1px solid var(--ant-border-sec); background: rgba(20,29,44,0.74);
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   }
   .acc-foot-wide { grid-column: 1 / -1; display: flex; gap: 6px; }
@@ -258,6 +264,8 @@
 
   /* Panel por cuenta destacadas */
   .inst-subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  #instAccSelectorBar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  #instAccSelectorBar .ant-btn { height: 44px; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; }
   .inst-subtab-btn {
     min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
   }
@@ -373,10 +381,15 @@
 .opform,.opform fieldset{display:grid;gap:14px;padding:18px;border:1px solid var(--ant-border);border-radius:12px;background:var(--ant-bg-container)}
  .opform fieldset{min-width:0;background:var(--ant-bg-layout)}
  .opform label:not(.opcheck){display:grid;gap:6px}.opform small,.opform p,.opnums{color:var(--ant-text-sec);line-height:1.55}
- .oprow,.opnums{display:flex;flex-wrap:wrap;gap:12px}.opnums{padding:6px 12px;font-size:12px;justify-content:space-between}
+ .oprow,  .opnums{display:flex;flex-wrap:wrap;gap:8px}.opnums{padding:5px 10px;font-size:11px;justify-content:space-between}
+
  .opnums strong{display:block;color:var(--ant-text);font-variant-numeric:tabular-nums}
  #calendarB{margin:0 0 14px;padding:12px 16px;border:1px solid var(--ant-border);background:var(--ant-bg-container);border-radius:10px;font-size:13px}
- </style>
+ .routeBox{border:1px solid var(--ant-border);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--ant-bg-elevated)}
+.routeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.routeCell{display:grid;gap:4px;padding:8px 12px;border-left:3px solid #21b7a5;background:var(--ant-bg-sider);border-radius:4px}
+.routeCell:nth-child(2){border-color:#759ffc}.routeCell:nth-child(3){border-color:#b986dc}.routeCell strong{font-size:21px}.routeCell span,.routeCell small{font-size:12px;color:var(--ant-text-sec)}.routeInfo{padding:10px 0;font-size:13px}
+</style>
 </head>
 <body>
 
@@ -385,17 +398,17 @@
     <div class="ant-logo">A</div>
     <div>
       <div class="ant-brand-title">Arista Bot</div>
-      <div class="ant-brand-sub">Panel rápido · 9 cuentas</div>
+      <div class="ant-brand-sub">AUTOMATION CONSOLE · v0.2.0 · 9 CUENTAS</div>
     </div>
   </div>
   <nav class="ant-menu">
     <div class="ant-menu-grp" data-i18n="grp_control">Principal</div>
-    <button class="ant-menu-item active" onclick="goPage('overview', this)"><span data-i18n="nav_overview">▶ Comenzar · Cuentas</span><span class="ant-badge-cnt" id="nbAccs">0</span></button>
-    <button class="ant-menu-item" id="navInstTabsBtn" onclick="goPage('inst_tabs', this)"><span data-i18n="nav_inst_tabs">🧩 Panel por cuenta</span><span class="ant-badge-cnt" id="nbInstTabs">0</span></button>
+    <button class="ant-menu-item active" onclick="goPage('overview', this)"><span data-i18n="nav_overview">▦ Dashboard · Cuentas</span><span class="ant-badge-cnt" id="nbAccs">0</span></button>
+    <button class="ant-menu-item" id="navInstTabsBtn" onclick="goPage('inst_tabs', this)"><span data-i18n="nav_inst_tabs">▣ Instancias</span><span class="ant-badge-cnt" id="nbInstTabs">0</span></button>
     <button class="ant-menu-item" id="navBossAccBtn" onclick="goPage('boss_acc', this)"><span data-i18n="nav_boss_acc">🐉 Jefes y Entidades</span><span class="ant-badge-cnt" id="nbBossAcc">0</span></button>
     <div class="ant-menu-grp" data-i18n="grp_ops">Operaciones</div>
     <button class="ant-menu-item" onclick="goPage('gather', this)"><span data-i18n="nav_gather">⛏ Farmeo</span><span class="ant-badge-cnt" id="nbGather">0</span></button>
-    <button class="ant-menu-item" onclick="goPage('bosses', this)"><span data-i18n="nav_bosses">🛡 Colectivos 239/397</span><span class="ant-badge-cnt" id="nbBosses">0</span></button>
+    <button class="ant-menu-item" onclick="goPage('bosses', this)"><span data-i18n="nav_bosses">◎ Buscadora · Colectivos</span><span class="ant-badge-cnt" id="nbBosses">0</span></button>
     <button class="ant-menu-item" onclick="goPage('rallies', this)"><span data-i18n="nav_rallies">⚔ Rallies</span><span class="ant-badge-cnt" id="nbRallies">0</span></button>
     <button class="ant-menu-item" onclick="goPage('empire', this)"><span data-i18n="nav_empire">🏰 Burbujas y Estado</span><span class="ant-badge-cnt" id="nbShields">0</span></button>
     <button class="ant-menu-item" onclick="goPage('defense', this)"><span data-i18n="nav_defense">🛡 Escudos y T1</span><span class="ant-badge-cnt">24/7</span></button>
@@ -638,7 +651,7 @@
         <div class="ant-table-wrap">
           <table class="ant-table">
             <thead>
-              <tr><th data-i18n="th_account">Account</th><th data-i18n="th_role">Role</th><th data-i18n="th_enabled">Enabled</th><th data-i18n="th_mode_short">Mode</th><th data-i18n="th_rally_timer">Rally Timer</th><th>Preset</th><th data-i18n="th_hive_radius">Hive Radius</th><th>Hive X / Y</th><th data-i18n="th_stam_res">Stamina Reserve</th><th data-i18n="th_hunted">Hunted</th></tr>
+              <tr><th data-i18n="th_account">Cuenta</th><th data-i18n="th_role">Rol</th><th data-i18n="th_enabled">Activo</th><th data-i18n="th_mode_short">Modo</th><th data-i18n="th_rally_timer">Duración</th><th>Preset</th><th>Zona de búsqueda</th><th data-i18n="th_stam_res">Reserva estamina</th><th data-i18n="th_hunted">Cazados</th></tr>
             </thead>
             <tbody id="bossTable"></tbody>
           </table>
@@ -789,8 +802,8 @@ function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"
 const I18N = {
   en: {
     grp_control: "Control", grp_ops: "Operations", grp_sys: "System",
-    nav_overview: "Overview · Accounts", nav_inst_tabs: "🧩 Instance Profiles & Tabs", nav_empire: "Empire · Resources & Shields",
-    nav_rallies: "Rally Management", nav_bosses: "Collectives & Boss Hunt", nav_boss_acc: "🐉 Bosses by account", nav_gather: "⛏ Farming (Gathering)",
+    nav_overview: "▦ Dashboard · Accounts", nav_inst_tabs: "▣ Instances", nav_empire: "Empire · Resources & Shields",
+    nav_rallies: "Rally Management", nav_bosses: "◎ Scout · Collectives", nav_boss_acc: "🐉 Bosses by account", nav_gather: "⛏ Farming (Gathering)",
     nav_defense: "Shields, Farm & T1", nav_templates: "Templates (540×960)", nav_logs: "Live Logs",
     sider_mode: "Engine Mode", sider_svs: "SvS Protection", sider_safe: "✓ GEM-SAFE · Humanized",
     btn_refresh: "↻ Refresh captures", btn_start_all: "▶ Start all", btn_stop_all: "■ Stop all",
@@ -850,8 +863,8 @@ const I18N = {
   },
   es: {
     grp_control: "Principal", grp_ops: "Operaciones", grp_sys: "Sistema",
-    nav_overview: "▶ Comenzar · Cuentas", nav_inst_tabs: "🧩 Panel por cuenta", nav_empire: "🏰 Burbujas y Estado",
-    nav_rallies: "⚔ Rallies", nav_bosses: "🛡 Colectivos 239/397", nav_boss_acc: "🐉 Jefes y Entidades", nav_gather: "⛏ Farmeo",
+    nav_overview: "▦ Dashboard · Cuentas", nav_inst_tabs: "▣ Instancias", nav_empire: "🏰 Burbujas y Estado",
+    nav_rallies: "⚔ Rallies", nav_bosses: "◎ Buscadora · Colectivos", nav_boss_acc: "🐉 Jefes y Entidades", nav_gather: "⛏ Farmeo",
     nav_defense: "🛡 Escudos y T1", nav_templates: "🖼 Plantillas", nav_logs: "📜 Actividad",
     sider_mode: "Modo", sider_svs: "SvS", sider_safe: "✓ Sin gasto de gemas · 5 min",
     btn_refresh: "↻ Actualizar", btn_start_all: "▶ Iniciar todas", btn_stop_all: "■ Pausar todas",
@@ -1592,29 +1605,21 @@ function renderColectivos(insts) {
         </td>
         <td>
           <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px">
-            <label style="cursor:pointer"><input type="checkbox" id="cb_sc_${a.id}" ${cap.buscar_jefes?'checked':''}> 🔭 Buscar jefes</label>
-            ${searchZoneFields(a,a.id)}
-            <label style="cursor:pointer"><input type="checkbox" id="cb_t1_${a.id}" ${cap.iniciar_rally_t1?'checked':''}> ⚔️ Iniciar rally T1 + Nathan Green</label>
+            <label style="cursor:pointer"><input type="checkbox" id="cb_t1_${a.id}" ${cap.iniciar_rally_t1?'checked':''}> ⚔️ Iniciar rally T1</label>
             <label style="cursor:pointer"><input type="checkbox" id="cb_tr_${a.id}" ${cap.iniciar_rally_tropas?'checked':''}> 🐉 Iniciar rally con tropas</label>
             <label style="cursor:pointer"><input type="checkbox" id="cb_jn_${a.id}" ${cap.unirse_rapido?'checked':''}> ⚡ Unirse rápido</label>
             <label style="cursor:pointer;color:var(--ant-text-ter)"><input type="checkbox" id="cb_off_${a.id}" ${cap.desactivada?'checked':''}> ⏸ Desactivada</label>
           </div>
+          <button class="ant-btn ant-btn-sm" style="margin-top:8px" onclick="abrirPestanasInstancia('${a.id}','busqueda')">🔭 Configurar búsqueda</button>
         </td>
         <td style="white-space:nowrap">
-          <div style="display:flex;gap:4px;align-items:center;margin-bottom:4px">
-            <input type="text" id="rg_${a.id}" value="${esc(cap.general_t1 || 'Nathan Green')}" placeholder="Nathan Green" style="width:98px" title="General para iniciar rally T1">
-            <input type="number" id="rp1_${a.id}" value="${cap.preset_t1 ?? ''}" min="1" max="8" placeholder="P.T1" style="width:44px" title="Preset T1">
-            <input type="number" id="rpt_${a.id}" value="${cap.preset_tropas ?? ''}" min="1" max="8" placeholder="P.Tr" style="width:44px" title="Preset tropas">
-            <input type="number" id="rpm_${a.id}" value="${cap.poder_marcha_m ?? 0}" min="0" step="5" placeholder="Poder M" style="width:62px" title="Poder de marcha disponible en millones (ej. 150 = 150M)">
+          <div style="display:grid;grid-template-columns:repeat(2,98px);gap:6px">
+            <input type="text" id="rg_${a.id}" value="${esc(cap.general_t1 || 'Nathan Green')}" placeholder="General T1" title="General para iniciar rally T1">
+            <input type="number" id="rp1_${a.id}" value="${cap.preset_t1 ?? ''}" min="1" max="8" placeholder="Preset T1" title="Preset T1">
+            <input type="number" id="rpt_${a.id}" value="${cap.preset_tropas ?? ''}" min="1" max="8" placeholder="Preset tropas" title="Preset tropas">
+            <input type="number" id="rpm_${a.id}" value="${cap.poder_marcha_m ?? 0}" min="0" step="5" placeholder="Poder M" title="Poder de marcha disponible en millones">
           </div>
-          <div style="display:flex;gap:4px;align-items:center;font-size:11px">
-            <input type="text" id="rjp_${a.id}" value="${esc((a.tareas && a.tareas.rally && a.tareas.rally.general_principal_union) ?? 'Nathan Green')}" placeholder="1º Gen. unión" style="width:96px" title="1º General al unirse a rallies (defecto: Nathan Green)">
-            <input type="text" id="rja_${a.id}" value="${esc((a.tareas && a.tareas.rally && a.tareas.rally.general_asistente_union) ?? 'Baibars')}" placeholder="2º Asistente" style="width:76px" title="2º General / Asistente al unirse (defecto: Baibars)">
-            <select id="rjf_${a.id}" style="width:110px;font-size:11px" title="Qué hacer si falta algún general (nunca bloquea la unión)">
-              <option value="sin_general" ${(a.tareas && a.tareas.rally && a.tareas.rally.fallback_sin_general)==='favorito'?'':'selected'}>Si falta: sin general</option>
-              <option value="favorito" ${(a.tareas && a.tareas.rally && a.tareas.rally.fallback_sin_general)==='favorito'?'selected':''}>Si falta: favorito libre</option>
-            </select>
-          </div>
+          <button class="ant-btn ant-btn-sm" style="margin-top:8px" onclick="abrirPestanasInstancia('${a.id}','guerra')">⚔️ Editar generales de unión</button>
         </td>
         <td style="white-space:nowrap">
           <select id="rc_${a.id}" style="min-width:170px" title="Colectivo de esta cuenta (la clave local del PC se aplica automáticamente)">
@@ -1963,14 +1968,7 @@ function setterEditor(a,cat) {
   const d=setterDraft, v=vikingDraft, selected=(x,y)=>x===y?"selected":"";
   const names=[...new Set(["Elektra","Minamoto no Yoshitsune","Martinus","Roland","Elise","Scipio Africanus","Baibars","Nathan Green",...Object.values(a.tareas.boss_hunt.formaciones||{}).flatMap(f=>[f.principal,f.asistente])].filter(Boolean))];
   return `<div style="border:1px solid var(--ant-border);padding:12px;border-radius:8px;margin-bottom:12px">
-  <div class="flex-row" style="gap:12px;flex-wrap:wrap"><b>Ayuda con vikingos</b>
-  <label><input type="checkbox" ${a.collective_id?'':'disabled'} ${a.collective_id&&v.colectivo?'checked':''} onchange="vikingDraft.colectivo=this.checked"> Colectivo</label>
-  <label><input type="checkbox" ${v.alianza?'checked':''} onchange="vikingDraft.alianza=this.checked"> Alianza</label>
-  <button class="ant-btn ant-btn-sm" onclick="saveSetter('avisos')">Guardar avisos</button>
-  ${a.collective_id?'<button class="ant-btn ant-btn-sm" onclick="saveSetter(\'grupo\')">Aplicar avisos al colectivo</button>':''}
-  <button class="ant-btn ant-btn-sm" onclick="previewSetter()">Simular ajustes guardados</button></div>
-  <p style="font-size:12px">Sin marcas no se publica. Para buscar, activa Buscar jefes y selecciona los niveles de vikingo. Sin colectivo solo se permite Alianza.</p>
-  <b id="autoSetterTitle">Auto Setter · Marchas para iniciar rallies</b>
+  <b id="autoSetterTitle">Marchas predeterminadas</b> <button class="ant-btn ant-btn-sm" onclick="previewSetter()">Revisar ajustes</button>
   <p>Para cada jefe marcado se elige la marcha que necesita menos tropas para cubrir su poder estimado y el margen del colectivo. Se respeta la cantidad base y el máximo de cada preajuste. En empate se usa el primer número. Si ninguna alcanza, se omite el rally.</p>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px;margin:10px 0">
   ${Array.from({length:6},(_,i)=>'marcha_'+(i+1)).map(k=>{
@@ -1978,7 +1976,7 @@ function setterEditor(a,cat) {
     return `<button type="button" class="ant-btn ${k===setterBoss?'ant-btn-primary':''}" style="display:block;height:auto;white-space:normal;padding:9px" onclick="switchSetter('${k}')"><b>${setterTitle(k)}</b><br><small>${f?esc(f.tipo)+' T'+f.nivel+' · '+f.cantidad.toLocaleString('es-ES'):'Sin configurar'}</small></button>`;
   }).join('')}</div>
   <div class="flex-row"><b>Excepciones Pan</b> ${['pan_ranged','pan_ground','pan_mounted'].map(k=>`<button type="button" class="ant-btn ${k===setterBoss?'ant-btn-primary':''}" onclick="switchSetter('${k}')">${esc(setterTitle(k))}${a.tareas.boss_hunt.pan_automatico?.includes(k)?' · Auto':a.tareas.boss_hunt.formaciones?.[k]?' · Propia':''}</button>`).join('')}</div>
-  <div class="flex-row" style="gap:10px;flex-wrap:wrap;margin:8px 0"><b>${esc(setterTitle(setterBoss))}</b>
+  <div data-march-editor class="flex-row" style="gap:10px;flex-wrap:wrap;margin:8px 0;border:1px solid var(--ant-primary);border-radius:8px;padding:12px"><b>${esc(setterTitle(setterBoss))}</b>
   ${march?'':`<label>Selección <select onchange="setterDraft.auto=this.value==='auto';renderBossByAccount(STATE.instancias)">
     <option value="custom" ${d.auto?'':'selected'}>Formación propia</option><option value="auto" ${d.auto?'selected':''}>Automática por poder</option>
   </select></label>`}
@@ -1993,29 +1991,43 @@ function setterEditor(a,cat) {
   <label>Asistente <input list="setterNames" placeholder="Sin asistente" value="${esc(d.asistente)}" oninput="setterDraft.asistente=this.value"></label>
   <button class="ant-btn ant-btn-primary" onclick="saveSetter('formacion')">Guardar formación</button>
   <button class="ant-btn" onclick="saveSetter('quitar')">Quitar formación</button>`}</div>
+  <div data-march-msg role="status" style="font-weight:600;margin:6px 0"></div>
   <small>${a.tareas.boss_hunt.pan_automatico?.includes(setterBoss)?'Automática guardada':a.tareas.boss_hunt.formaciones?.[setterBoss]?'Formación guardada':'Sin guardar'}. ${march?'T11 a T16 · hasta 10.000.000.':'Pan · formación propia fija hasta 5.000.000 o selección automática por poder.'} La opción de una T1 sigue aparte.</small></div>`;
 }
 function switchSetter(key){
  const cfg=STATE.instancias.find(i=>i.config.id===accBossId)?.config;
- if(!cfg||key===setterBoss)return;
+ if(!cfg)return;
+ const focus=()=>{const el=[...document.querySelectorAll('[data-march-editor]')].find(n=>n.getClientRects().length);el?.scrollIntoView({block:'center'});el?.querySelector('select:not([disabled]),input')?.focus({preventScroll:true});};
+ if(key===setterBoss){focus();return;}
  const draft=setterDraft,prev=setterBoss,limit=setterMax;
  readSetter(cfg,prev);
  if((limit!==setterMax||JSON.stringify(draft)!==JSON.stringify(setterDraft))&&!confirm('Hay cambios sin guardar. ¿Descartarlos y cambiar de marcha?')){setterDraft=draft;setterMax=limit;return;}
- readSetter(cfg,key);renderBossByAccount(STATE.instancias);
+ readSetter(cfg,key);renderBossByAccount(STATE.instancias);focus();
 }
 async function saveSetter(mode) {
   const id=accBossId;
   if(mode==='grupo'&&!confirm("¿Aplicar los dos destinos a todas las cuentas de este colectivo?"))return;
   if(mode==='quitar'&&!confirm("¿Quitar esta formación? Si eliminas la última predeterminada vuelven a aplicarse las reglas individuales anteriores."))return;
   const march=setterBoss.startsWith('marcha_');
-  if(mode==='formacion'&&!setterDraft.auto&&(!setterDraft.principal.trim()||!Number.isInteger(setterDraft.cantidad)||setterDraft.cantidad<1||setterDraft.cantidad>(march?10000000:5000000)||setterDraft.nivel<11||(march&&(!Number.isInteger(setterMax)||setterMax>10000000||setterMax<setterDraft.cantidad)))){toast(march?'Revisa el general y las cantidades. Base ≤ máximo ≤ 10.000.000':'Revisa el general y la cantidad de 1 a 5.000.000');return;}
+  const key=setterBoss;
+  function show(msg){if(id===accBossId&&key===setterBoss)document.querySelectorAll('[data-march-msg]').forEach(n=>n.textContent=msg);toast(msg)}
+  if(STATE.instancias.find(i=>i.config.id===id)?.config.corriendo)return show('Pausa la cuenta para modificar la marcha.');
+  if(mode==='formacion'&&!setterDraft.auto){
+    const d=setterDraft,limit=march?10000000:5000000;
+    if(!d.principal.trim())return show('Falta el nombre del general principal.');
+    if(d.principal.trim().toLowerCase()===d.asistente.trim().toLowerCase())return show('El asistente debe ser distinto del general principal.');
+    if(!Number.isInteger(d.cantidad)||d.cantidad<1||d.cantidad>limit)return show('La cantidad debe estar entre 1 y '+limit.toLocaleString('es-ES')+'. Escribe solo números.');
+    if(d.nivel<11||d.nivel>16)return show('Elige un nivel entre T11 y T16.');
+    if(march&&(!Number.isInteger(setterMax)||setterMax>10000000||setterMax<d.cantidad))return show('El máximo debe alcanzar la cantidad base y no superar 10.000.000.');
+  }
   const body=['avisos','grupo'].includes(mode)?{avisos_vikingos:vikingDraft,colectivo_completo:mode==='grupo'}:{jefe:setterBoss,maximo:march?setterMax:null,pan_automatico:march?null:mode!=='quitar'&&setterDraft.auto,formacion:mode==='quitar'||setterDraft.auto?null:setterDraft};
-  const r=await post('/api/instancia/'+encodeURIComponent(id)+'/ajustes-setter',body);
-  if(!r.ok){toast(r.error||'No se pudo guardar');return}
+  const r=await post('/api/instancia/'+encodeURIComponent(id)+'/ajustes-setter',body).catch(()=>({ok:false,error:'Sin conexión con Arista. Reintenta el guardado.'}));
+  if(!r.ok){show(r.error||'No se pudo guardar');return}
   await refrescar();
-  if(id===accBossId && mode==='quitar')readSetter(STATE.instancias.find(i=>i.config.id===id).config,setterBoss);
+  if(id!==accBossId||key!==setterBoss)return;
+  readSetter(STATE.instancias.find(i=>i.config.id===id).config,key);
   renderBossByAccount(STATE.instancias);
-  toast('Guardado en '+r.actualizadas+' cuenta(s)');
+  show(setterTitle(key)+(mode==='quitar'?' eliminada':' guardada'));
 }
 function activeBossSimulationBox(){
   return ["#instSimBuscar","#instSimMatar"].map(s=>$(s)).find(el=>el&&el.getClientRects().length)||$("#accBossSimBox");
@@ -2650,14 +2662,12 @@ async function guardarColectivo() {
   refresh();
 }
 async function guardarRolInstancia(id) {
-  const zona_busqueda=$(`#cb_sc_${id}`).checked?readSearchZone(id):null;
-  if($(`#cb_sc_${id}`).checked&&!zona_busqueda)return;
+  const zona_busqueda=null;
   const p1Raw = $(`#rp1_${id}`)?.value;
   const ptRaw = $(`#rpt_${id}`)?.value;
   const pmRaw = $(`#rpm_${id}`)?.value;
   const payload = {
     zona_busqueda,
-    buscar_jefes: !!$(`#cb_sc_${id}`)?.checked,
     iniciar_rally_t1: !!$(`#cb_t1_${id}`)?.checked,
     iniciar_rally_tropas: !!$(`#cb_tr_${id}`)?.checked,
     unirse_rapido: !!$(`#cb_jn_${id}`)?.checked,
@@ -2667,9 +2677,6 @@ async function guardarRolInstancia(id) {
     preset_tropas: ptRaw ? +ptRaw : null,
     poder_marcha_m: pmRaw ? +pmRaw : 0,
     collective_id: $(`#rc_${id}`)?.value ?? "",
-    general_principal_union: $(`#rjp_${id}`)?.value ?? "Nathan Green",
-    general_asistente_union: $(`#rja_${id}`)?.value ?? "Baibars",
-    fallback_sin_general: $(`#rjf_${id}`)?.value || "sin_general",
   };
   const r = await post(`/api/instancia/rol/${id}`, payload);
   if(r.ok) document.activeElement?.blur();
@@ -2746,11 +2753,7 @@ function renderBosses(insts) {
     </select></td>
     <td><select onchange="patchTask('${a.id}','boss_hunt',{rally_minutos:+this.value})">${[5].map(m=>`<option value="${m}" selected>${m} min</option>`).join("")}</select></td>
     <td><select onchange="patchTask('${a.id}','boss_hunt',{preset:+this.value})">${optsHtml(PRESET_OPTS(), a.tareas.boss_hunt.preset)}</select></td>
-    <td><select onchange="patchTask('${a.id}','boss_hunt',{radio_alianza:+this.value})">${optsHtml(RADIUS_OPTS(), a.tareas.boss_hunt.radio_alianza)}</select></td>
-    <td style="white-space:nowrap">
-      <input type="number" placeholder="X" value="${a.tareas.boss_hunt.hive_x ?? ''}" style="width:58px" onchange="patchTask('${a.id}','boss_hunt',{hive_x:this.value===''?null:+this.value})">
-      <input type="number" placeholder="Y" value="${a.tareas.boss_hunt.hive_y ?? ''}" style="width:58px" onchange="patchTask('${a.id}','boss_hunt',{hive_y:this.value===''?null:+this.value})">
-    </td>
+    <td><button class="ant-btn ant-btn-sm" onclick="abrirPestanasInstancia('${a.id}','busqueda')">🔭 Zona de búsqueda</button></td>
     <td><select onchange="patchTask('${a.id}','boss_hunt',{reserva_estamina:+this.value})">${optsHtml(STAM_RES_OPTS(), a.tareas.boss_hunt.reserva_estamina)}</select></td>
     <td><span class="ant-tag ant-tag-purple"><strong>${r.jefes_hoy||0}</strong></span></td>
   </tr>`).join("");
@@ -3106,9 +3109,7 @@ function renderEditor() {
       <span class="field-grp">${t("th_mode_short")}<select onchange="draft.boss_hunt.modo=this.value"><option value="rally" ${tk.modo==='rally'?'selected':''}>${t("opt_create_rally")}</option><option value="solo" ${tk.modo==='solo'?'selected':''}>${t("opt_solo")}</option></select></span>
       <span class="field-grp">${t("th_rally_timer")}<select onchange="draft.boss_hunt.rally_minutos=+this.value">${[5].map(m=>`<option value="${m}" selected>${m} min</option>`).join("")}</select></span>
       <span class="field-grp">Preset<select onchange="draft.boss_hunt.preset=+this.value">${optsHtml(PRESET_OPTS(), tk.preset)}</select></span>
-      <span class="field-grp">${t("th_hive_radius")}<select onchange="draft.boss_hunt.radio_alianza=+this.value">${optsHtml(RADIUS_OPTS(), tk.radio_alianza)}</select></span>
-      <span class="field-grp">Hive X<input type="number" value="${tk.hive_x ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_x=this.value===''?null:+this.value"></span>
-      <span class="field-grp">Hive Y<input type="number" value="${tk.hive_y ?? ''}" style="width:68px" onchange="draft.boss_hunt.hive_y=this.value===''?null:+this.value"></span>
+      <button class="ant-btn ant-btn-sm" onclick="seleccionarInstSubTab('busqueda')">🔭 Configurar zona única en Búsqueda</button>
     </div>`;
   } else if (tabKey === "escudo") {
     body += `<div class="flex-row">
@@ -3294,9 +3295,9 @@ function renderOperations(a,r,tab){
    title='Iniciar rallies · 5 minutos';
    body=`${ck('crear','Permitir que esta cuenta cree rallies propios')}<label>Marcha<select name="tipoMarcha"><option value="t1" ${p.una_t1?'selected':''}>Una tropa T1</option><option value="propia" ${!p.una_t1?'selected':''}>Marchas predeterminadas</option></select></label>
    <label>Preajuste de partida<select name="preset">${opOptions([1,2,3,4,5,6,7,8],a.tareas.boss_hunt.preset)}</select></label>
-   <p>Selecciona los jefes permitidos y configura tipo de tropa, nivel T11 a T16, cantidad y generales. Una formación incompleta bloquea la marcha.</p>
-   <button type="button" class="ant-btn" onclick="seleccionarInstSubTab('basico_matar')">Predeterminadas y excepciones Pan</button>
-   <small>Permisos de guerra · T1 ${cap.iniciar_rally_t1?'sí':'no'} · Tropas ${cap.iniciar_rally_tropas?'sí':'no'}. La creación requiere su permiso y una ficha verificada.</small>`;
+   <label><input type="checkbox" name="allowT1" ${cap.iniciar_rally_t1?'checked':''}> Permitir T1</label>
+   <label><input type="checkbox" name="allowTroops" ${cap.iniciar_rally_tropas?'checked':''}> Permitir marchas con tropas</label>
+   <small>Elige la modalidad y habilita su permiso. El preajuste de partida solo se aplica a T1 o formaciones individuales.</small>`;
  }else if(tab==='especial'){
    title='Jefe del mundo y de la alianza';
    body=ck('mundo_unirse','Permitir unirme al jefe del mundo independientemente de mi lista de jefes')+
@@ -3331,7 +3332,7 @@ function renderOperations(a,r,tab){
 }
 async function saveOperations(form,automatic){
  if(!form.checkValidity())return;
- const id=instTabAccId,tab=instTabKey,a=STATE.instancias.find(i=>i.config.id===id).config;
+ const id=instTabAccId,tab=instTabKey==='basico_matar'?'iniciar':instTabKey,a=STATE.instancias.find(i=>i.config.id===id).config;
  const fields=new FormData(form), p=JSON.parse(JSON.stringify(a.tareas.operaciones||{}));
  const val=k=>String(fields.get(k)||'').trim();
  if(tab==='iniciar'){p.crear=fields.has('crear');p.una_t1=val('tipoMarcha')==='t1';}
@@ -3352,10 +3353,15 @@ async function saveOperations(form,automatic){
    for(const k of ['oro_diario','x','y'])p[k]=+val(k);
    p.general_oro=val('general_oro');
  }
- const request=settingsQueue.then(()=>post('/api/instancia/'+encodeURIComponent(id)+'/operaciones',{plan:p,preset:tab==='iniciar'?+val('preset'):null}));
+ const perms=tab==='iniciar'?{permitir_t1:fields.has('allowT1'),permitir_tropas:fields.has('allowTroops')}:{};
+ const request=settingsQueue.then(()=>post('/api/instancia/'+encodeURIComponent(id)+'/operaciones',{...perms,plan:p,preset:tab==='iniciar'?+val('preset'):null}));
  settingsQueue=request.catch(()=>false);
  const res=await request.catch(()=>({ok:false}));
- if(res.ok){a.tareas.operaciones=p;if(tab==='iniciar')a.tareas.boss_hunt.preset=+val('preset');}
+ if(res.ok){a.tareas.operaciones=p;if(tab==='iniciar'){
+   a.tareas.boss_hunt.preset=+val('preset');
+   Object.assign(a.capabilities,{iniciar_rally_t1:perms.permitir_t1,iniciar_rally_tropas:perms.permitir_tropas});
+   updateRouteStatus(a);
+ }}
  const message=res.ok?(automatic?'✔ Guardado automático':'✔ Guardado'):(res.error||'Error al guardar');
  if(form.isConnected)form.querySelector('#opMsg').textContent=message;
  toast(message);
@@ -3370,8 +3376,7 @@ const INST_TABS_DEF = [
   {key:"guerra",label:"Unirme a rallies"},
   {key:"basico_buscar",label:"Lista para unirme"},
   {key:"busqueda",label:"Buscar jefes"},
-  {key:"iniciar",label:"Iniciar rallies"},
-  {key:"basico_matar",label:"Marchas y Pan"},
+  {key:"basico_matar",label:"Auto Setter · Marchas y Pan"},
   {key:"especial",label:"Mundo y alianza"},
   {key:"farmeo",label:"Recolectar"},
   {key:"mercado",label:"Mercado negro"},
@@ -3460,6 +3465,7 @@ function seleccionarInstTabCuenta(id) {
 }
 
 function seleccionarInstSubTab(key) {
+  if(key==='iniciar')key='basico_matar';
   instTabKey = key;
   const it = ((STATE && STATE.instancias) || []).find(x => x.config.id === instTabAccId);
   if (it) {
@@ -3523,6 +3529,50 @@ function killRuleTargetLabel(k) {
   return entry ? entry.nombre_es : k;
 }
 
+async function applySearchNotices(){
+ const id=instTabAccId;
+ if(!confirm('¿Aplicar los destinos de vikingos a todas las cuentas del colectivo?'))return;
+ const result=await post('/api/instancia/'+encodeURIComponent(id)+'/ajustes-setter',{colectivo_completo:true,avisos_vikingos:{colectivo:$('#bs_vik_col').checked,alianza:$('#bs_vik_ali').checked}});
+ toast(result.ok?'Avisos del colectivo guardados':result.error||'No se guardaron los avisos');
+ if(result.ok)await refrescar();
+}
+function routeStatus(a,state){
+ const group=(state.colectivos||[]).find(g=>g.config.id===a.collective_id);
+ const peers=state.instancias.map(i=>i.config).filter(x=>group&&x.collective_id===a.collective_id&&x.server_id===a.server_id);
+ const sim=state.config.dry_run;
+ const queue=(group?.[sim?'cola_prueba':'cola']||[]).filter(b=>String(b.status).toLowerCase()==='pending'&&b.expires_at>Date.now()/1000);
+ const scouts=peers.filter(x=>x.tareas.operaciones?.buscar && x.capabilities?.buscar_jefes&&!x.capabilities.desactivada&&x.tareas.boss_hunt.zona_busqueda);
+ const p=a.tareas.operaciones||{},cap=a.capabilities||{},bh=a.tareas.boss_hunt;
+ const count=Object.keys(bh.formaciones||{}).filter(k=>/^marcha_[1-6]$/.test(k)).length;
+ const setters=peers.filter(x=>x.tareas.operaciones?.crear&&!x.capabilities?.desactivada&&(x.tareas.operaciones.una_t1?x.capabilities?.iniciar_rally_t1:x.capabilities?.iniciar_rally_tropas));
+ const issues=[];
+ if(!group)issues.push('Falta colectivo');else if(!group.config.activo||group.config.parada_emergencia)issues.push('Colectivo detenido');
+ if(cap.desactivada)issues.push('Cuenta desactivada para rallies');
+ const searching=instTabKey==='busqueda';
+ if(searching){
+   if(!setters.length)issues.push('Falta configurar un Auto Setter del colectivo');
+   if(!cap.buscar_jefes)issues.push('Falta permiso de búsqueda');
+   if(!p.buscar)issues.push('Envío de hallazgos desactivado');
+   if(!bh.zona_busqueda)issues.push('Falta centro y radio');
+ }else{
+   if(!p.crear)issues.push('Creación desactivada');
+   if(!(p.una_t1?cap.iniciar_rally_t1:cap.iniciar_rally_tropas))issues.push(p.una_t1?'Falta permiso T1':'Falta permiso de tropas');
+   if(!p.una_t1&&!count)issues.push('Sin marchas predeterminadas');
+ }
+ if(!a.corriendo)issues.push('Cuenta en pausa');
+ const card=(title,value,detail)=>`<div class="routeCell"><small>${title}</small><strong>${esc(String(value))}</strong><span>${esc(detail)}</span></div>`;
+ return `<section class="routeBox"><div class="routeGrid">${card('Buscadora del colectivo',group?.buscadora||'Sin asignar',setters.length+' Auto Setter configurados')}${card(sim?'Cola de prueba':'Cola del colectivo',queue.length,queue[0]?`${queue[0].boss_type} · Nv. ${queue[0].tier} · X ${queue[0].x} Y ${queue[0].y}`:'Sin jefes pendientes')}${card('Auto Setter',p.una_t1?'Una T1':count+' / 6',a.nombre)}</div>
+ <div class="routeInfo">${sim?'Simulación · sin envíos. ':''}${issues.join(' · ')||'Esperando una ficha verificable'}</div>
+ <button type="button" class="ant-btn ant-btn-sm" onclick="seleccionarInstSubTab('${searching?'basico_matar':'busqueda'}')">${searching?'Ver Auto Setter':'Ver buscador'}</button>
+ <button type="button" class="ant-btn ant-btn-sm" onclick="refreshRouteStatus()">Actualizar estado</button></section>`;
+}
+function updateRouteStatus(a){const el=$('#routeStatus');if(el&&a?.id===instTabAccId)el.innerHTML=routeStatus(a,STATE)}
+async function refreshRouteStatus(){
+ const id=instTabAccId, data=await fetch('/api/estado',{cache:'no-store'}).then(r=>r.json());
+ const a=data.instancias.find(i=>i.config.id===id)?.config;
+ const el=$('#routeStatus');
+ if(el&&a&&id===instTabAccId)el.innerHTML=routeStatus(a,data);
+}
 function renderInstanceTabsPage(insts) {
   if (!insts || !insts.length) return;
   if (!instTabAccId || !insts.some(x => x.config.id === instTabAccId)) {
@@ -3652,17 +3702,16 @@ function renderInstanceTabsPage(insts) {
           <label class="field-grp">Reserva libre<select id="wg_reserva">${optsHtml(RES_OPTS(), rl.reserva_marchas||0)}</select></label>
           <label class="field-grp">Tropa T1<select id="wg_t1">${[["Caballo 1","Caballo T1 (Montada)"],["Arquero 1","Arquero T1 (Distancia)"],["Terrestre 1","Terrestre T1 (Infantería)"]].map(([v,l])=>`<option value="${v}" ${rl.tropa_t1===v?'selected':''}>${l}</option>`).join("")}</select></label>
           <label class="field-grp">Modo selección<select id="wg_modo_sel"><option value="preset" ${rl.modo_seleccion!=='manual_t1'?'selected':''}>Preset I–VIII</option><option value="manual_t1" ${rl.modo_seleccion==='manual_t1'?'selected':''}>Manual · 1 T1</option></select></label>
-          <label class="field-grp">1º General unión<input type="text" id="wg_gen1" value="${esc(rl.general_principal_union||'Nathan Green')}" style="width:125px"></label>
-          <label class="field-grp">2º Asistente unión<input type="text" id="wg_gen2" value="${esc(rl.general_asistente_union||'Baibars')}" style="width:110px"></label>
+          <label class="field-grp">1º General principal<select id="wg_gen1">${[["Nathan Green","Nathan Green"],["Spartacus","Spartacus"],["Martinus","Martinus"],["Elektra","Elektra"],["Baibars","Baibars"],["Haakon","Haakon"],["Julius Caesar","Julius Caesar"]].map(([v,l])=>`<option value="${esc(v)}" ${rl.general_principal_union===v?'selected':''}>${esc(l)}</option>`).join("")}</select></label>
+          <label class="field-grp">2º General asistente<select id="wg_gen2">${[["Baibars","Baibars"],["Cleopatra","Cleopatra"],["Yodo-dono","Yodo-dono"],["Gaius Marius","Gaius Marius"],["Aethelflaed","Aethelflaed"],["Nathan Green","Nathan Green"]].map(([v,l])=>`<option value="${esc(v)}" ${rl.general_asistente_union===v?'selected':''}>${esc(l)}</option>`).join("")}</select></label>
+          <label class="field-grp">Configuración militar<select id="wg_militar"><option value="caballeria" ${(rl.configuracion_militar||'caballeria')==='caballeria'?'selected':''}>Caballería</option><option value="tierra" ${rl.configuracion_militar==='tierra'?'selected':''}>Tierra / Infantería</option><option value="arqueros" ${rl.configuracion_militar==='arqueros'?'selected':''}>Arquería</option><option value="asedio" ${rl.configuracion_militar==='asedio'?'selected':''}>Asedio</option></select></label>
+          <label class="field-grp">Configuración de servicio<select id="wg_servicio"><option value="estamina" ${(rl.configuracion_servicio||'estamina')==='estamina'?'selected':''}>Estamina</option><option value="recoleccion" ${rl.configuracion_servicio==='recoleccion'?'selected':''}>Recolección</option><option value="ayuda" ${rl.configuracion_servicio==='ayuda'?'selected':''}>Ayuda</option><option value="entrenamiento" ${rl.configuracion_servicio==='entrenamiento'?'selected':''}>Entrenamiento</option><option value="escudo" ${rl.configuracion_servicio==='escudo'?'selected':''}>Escudo / Burbuja</option></select></label>
           <label class="field-grp">Si falta general<select id="wg_fb"><option value="sin_general" ${rl.fallback_sin_general!=='favorito'?'selected':''}>Sin general (envía tropa)</option><option value="favorito" ${rl.fallback_sin_general==='favorito'?'selected':''}>Favorito libre (o sin general)</option></select></label>
         </div>
       </div>
       <div style="border-top:1px solid var(--ant-border-sec);padding-top:10px">
         <strong style="font-size:13.5px">🛡 Funciones de combate y poder de marcha · ${esc(a.nombre)}</strong>
         <div class="flex-row" style="gap:12px;flex-wrap:wrap;margin-top:8px">
-          <label style="cursor:pointer"><input type="checkbox" id="wg_cap_sc" ${cap.buscar_jefes?'checked':''}> 🔭 Buscar jefes</label>
-          <label style="cursor:pointer"><input type="checkbox" id="wg_cap_t1" ${cap.iniciar_rally_t1?'checked':''}> ⚔️ Iniciar rally T1 + Nathan Green</label>
-          <label style="cursor:pointer"><input type="checkbox" id="wg_cap_tr" ${cap.iniciar_rally_tropas?'checked':''}> 🐉 Iniciar rally con tropas</label>
           <label style="cursor:pointer"><input type="checkbox" id="wg_cap_jn" ${cap.unirse_rapido?'checked':''}> ⚡ Unirse rápido</label>
           <label style="cursor:pointer;color:var(--ant-text-ter)"><input type="checkbox" id="wg_cap_off" ${cap.desactivada?'checked':''}> ⏸ Desactivada para rallies</label>
         </div>
@@ -3816,12 +3865,14 @@ function renderInstanceTabsPage(insts) {
     const bh = a.tareas.boss_hunt || {};
     const cap = a.capabilities || {};
     const av = bh.avisos_vikingos || { colectivo: false, alianza: false };
-    box.innerHTML = `<div style="border:1px solid var(--ant-border);border-radius:10px;padding:12px;background:var(--ant-bg-sider);display:grid;gap:12px">
+    box.innerHTML = `<div id="routeStatus">${routeStatus(a,STATE)}</div><div style="border:1px solid var(--ant-border);border-radius:10px;padding:12px;background:var(--ant-bg-sider);display:grid;gap:12px">
       <div>
         <strong style="font-size:13.5px">🔭 Configuración de búsqueda de jefes · ${esc(a.nombre)}</strong>
         <div class="flex-row" style="gap:14px;flex-wrap:wrap;margin-top:8px">
           <label style="cursor:pointer;font-weight:600"><input type="checkbox" id="bs_cap_buscar" ${cap.buscar_jefes?'checked':''}> Permitir buscar jefes en el mapa</label>
-          <label style="cursor:pointer"><input type="checkbox" id="bs_bh_activa" ${bh.activa?'checked':''}> Buscar jefes visibles sin crear rallies</label>
+          <label style="cursor:pointer"><input type="checkbox" id="bs_bh_activa" ${bh.activa?'checked':''}> Usar esta cuenta como única buscadora del colectivo</label>
+          <p>Al guardar, sustituye a la buscadora anterior. Se unen las listas de jefes y niveles de los Auto Setter habilitados del mismo colectivo. Cada iniciador conserva sus límites de poder y su propia lista.</p>
+          ${(STATE.instancias||[]).filter(i=>a.collective_id&&i.config.collective_id===a.collective_id&&i.config.server_id===a.server_id&&i.config.tareas.operaciones?.crear&&!i.config.capabilities.desactivada&&(i.config.tareas.operaciones.una_t1?i.config.capabilities.iniciar_rally_t1:i.config.capabilities.iniciar_rally_tropas)).map(i=>`<button class="ant-btn" style="white-space:normal;height:auto;padding:8px" onclick="abrirPestanasInstancia('${esc(i.config.id)}','basico_matar')">${esc(i.config.nombre)} · ${esc(i.resumen_jefes_setter||'Ver jefes')}</button>`).join('')}
         </div>
         <div class="flex-row" style="gap:10px;flex-wrap:wrap;margin-top:10px">
           ${searchZoneFields(a,'bossTab')}
@@ -3838,8 +3889,9 @@ function renderInstanceTabsPage(insts) {
         </div>
       </div>
       <div class="flex-row" style="gap:8px;padding-top:8px;border-top:1px solid var(--ant-border-sec)">
-        <button class="ant-btn ant-btn-primary" onclick="guardarConfigBusquedaInstancia('${a.id}')">💾 Guardar configuración de búsqueda de ${esc(a.nombre)}</button>
-        <button class="ant-btn ant-btn-sm" onclick="seleccionarInstSubTab('basico_buscar')">🎯 Ajuste básico para buscar jefes</button>
+        <button class="ant-btn ant-btn-primary" onclick="guardarConfigBusquedaInstancia('${a.id}')">Guardar búsqueda</button>
+        ${a.collective_id?`<button class="ant-btn ant-btn-sm" onclick="applySearchNotices()">Aplicar avisos al colectivo</button>`:''}
+        <button class="ant-btn ant-btn-sm" onclick="seleccionarInstSubTab('basico_matar')">Editar la lista de esta cuenta</button>
       </div>
     </div>`;
   } else if (instTabKey === "farmeo") {
@@ -3875,6 +3927,8 @@ function renderInstanceTabsPage(insts) {
     }).join("");
 
     box.innerHTML = `
+      <div id="routeStatus">${routeStatus(a,STATE)}</div>
+      ${renderOperations(a,r,'iniciar')}
       <details><summary style="cursor:pointer;margin-bottom:10px">Reglas anteriores por jefe o grupo · opciones avanzadas</summary>
       <div style="border:1px solid var(--ant-success);border-radius:10px;padding:12px;background:var(--ant-bg-elevated);margin-bottom:14px">
         <div class="flex-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
@@ -4051,15 +4105,14 @@ async function guardarAjustesGuerraInstancia(accId, automatic = false) {
   tareas.rally.modo_seleccion = $("#wg_modo_sel")?.value || "preset";
   tareas.rally.general_principal_union = $("#wg_gen1")?.value || "Nathan Green";
   tareas.rally.general_asistente_union = $("#wg_gen2")?.value || "Baibars";
+  tareas.rally.configuracion_militar = $("#wg_militar")?.value || "caballeria";
+  tareas.rally.configuracion_servicio = $("#wg_servicio")?.value || "estamina";
   tareas.rally.fallback_sin_general = $("#wg_fb")?.value || "sin_general";
   record(`/api/tareas/${encodeURIComponent(accId)}`, tareas);
 
   const p1Raw = $("#wg_cap_p1")?.value;
   const ptRaw = $("#wg_cap_pt")?.value;
   const capPayload = {
-    buscar_jefes: !!$("#wg_cap_sc")?.checked,
-    iniciar_rally_t1: !!$("#wg_cap_t1")?.checked,
-    iniciar_rally_tropas: !!$("#wg_cap_tr")?.checked,
     unirse_rapido: !!$("#wg_cap_jn")?.checked,
     desactivada: !!$("#wg_cap_off")?.checked,
     general_t1: $("#wg_cap_g1")?.value || "Nathan Green",
@@ -4159,12 +4212,13 @@ async function aplicarPerfilPreestablecidoUI(currentAccId) {
 applyStaticI18n();
 function openSetterLink(){
  if(location.hash!=='#autosetter'||!STATE?.instancias?.length||!STATE.config.dry_run)return;
- abrirPestanasInstancia(STATE.instancias[0].config.id,'basico_matar');
- requestAnimationFrame(()=>document.getElementById('autoSetterTitle')?.scrollIntoView({block:'center'}));
+ const first=STATE.instancias.find(i=>Object.keys(i.config.tareas.boss_hunt.formaciones||{}).some(k=>/^marcha_[1-6]$/.test(k)))||STATE.instancias[0];
+ abrirPestanasInstancia(first.config.id,'basico_matar');
+ requestAnimationFrame(()=>document.getElementById('routeStatus')?.scrollIntoView({block:'nearest'}));
 }
 window.addEventListener('hashchange',openSetterLink);
 refrescar().then(openSetterLink);
-setInterval(refrescarRapido, 6000);
+setInterval(refrescarRapido, 15000);
 </script>
 </body>
 </html>

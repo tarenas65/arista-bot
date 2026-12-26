@@ -2420,6 +2420,36 @@ mod tests {
         }
     }
 
+    #[test]
+    fn setter_route_filters_and_claims_only_compatible_reports(){
+        let mut group=make_collective("srv397","397","test",false);
+        group.filtros.nivel_min=1;
+        group.filtros.distancia_max=0;
+        let mut a=make_acc("a","Setter",Some("srv397"),"test","397",InstanceRole::Setter);
+        a.capabilities.iniciar_rally_t1=true;
+        a.capabilities.desactivada=false;
+        a.tareas.operaciones.crear=true;
+        group.high_tier.alianza_poder_estimado_m=500.;
+        a.tareas.operaciones.una_t1=true;
+        let mut q=CollectiveQueues::default();
+        let b=q.enqueue_with_difficulty(&group,"397","ymir",5,None,111,222,BossSource::VisualScout,"Scout",Some(1800),100).unwrap();
+        let next=|q:&CollectiveQueues,a:&AccountConfig,now|crate::setter_route::next(q,&group,a,&[],now);
+        assert!(next(&q,&a,101).is_some());
+        assert!(next(&q,&a,1901).is_none());
+        a.server_id="239".into();assert!(next(&q,&a,101).is_none());
+        a.server_id="397".into();a.tareas.operaciones.una_t1=false;
+        assert!(next(&q,&a,101).is_none());
+        a.capabilities.iniciar_rally_tropas=true;
+        a.tareas.boss_hunt.formaciones.insert("marcha_1".into(),crate::models::SetterFormation{tipo:"caballeria".into(),nivel:16,cantidad:1000000,principal:"Test".into(),asistente:String::new()});
+        a.capabilities.poder_marcha_m=0.1;
+        assert!(next(&q,&a,101).is_none());
+        a.capabilities.poder_marcha_m=500.;
+        assert_eq!(next(&q,&a,101).unwrap().id,b.id);
+        assert!(q.claim_visible("srv397",&b.id,"Setter",102));
+        assert!(next(&q,&a,103).is_none());
+        assert!(!q.claim_visible("srv397",&b.id,"Otro",103));
+    }
+
     fn make_collective(id: &str, server: &str, key: &str, high_tier_on: bool) -> CollectiveConfig {
         CollectiveConfig {
             id: id.into(),

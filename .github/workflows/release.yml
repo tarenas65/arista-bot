@@ -68,6 +68,8 @@ jobs:
 
           Copy-Item "rust/target/release/arista-bot.exe" "$pkgDir/"
           Copy-Item "ocr_daemon.py" "$pkgDir/"
+          Copy-Item "Arista-Logs.cmd" "$pkgDir/"
+          Copy-Item "arista_logs.py" "$pkgDir/"
           Copy-Item "requirements-windows.txt" "$pkgDir/"
           Copy-Item "README.md" "$pkgDir/"
           Copy-Item "FEATURES.md" "$pkgDir/"

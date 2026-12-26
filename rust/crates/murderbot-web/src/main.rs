@@ -575,7 +575,9 @@ async fn api_estado(State(eng): State<BotEngine>, Query(q): Query<EstadoQuery>) 
             }
             json!({
                 "config": cv,
+                "buscadora":murderbot_core::setter_route::scout(&st.accounts,c).map(|a|&a.nombre),
                 "cola": queue,
+                "cola_prueba": if st.config.dry_run {st.dry_queues.list_prioritized(c)}else{Vec::new()},
                 "entidades": st.entities.list(&c.id,now),
                 "prioridad_activa": prio,
             })
@@ -791,6 +793,8 @@ async fn api_autojoin(
 
 #[derive(Deserialize)]
 struct OperationRequest {
+    permitir_t1:Option<bool>,
+    permitir_tropas:Option<bool>,
     plan:murderbot_core::operations::Plan,
     preset:Option<u8>,
 }
@@ -802,6 +806,8 @@ async fn api_ops(State(eng):State<BotEngine>,AxPath(id):AxPath<String>,Json(req)
         let mut st=eng.state.write().await;
         let Some(a)=st.accounts.get_mut(&id) else{return Json(json!({"ok":false,"error":"Cuenta desconocida"}))};
         if a.corriendo{return Json(json!({"ok":false,"error":"Pausa la cuenta antes de cambiar estas operaciones"}))}
+        if let Some(v)=req.permitir_t1{a.capabilities.iniciar_rally_t1=v;}
+        if let Some(v)=req.permitir_tropas{a.capabilities.iniciar_rally_tropas=v;}
         a.tareas.operaciones=req.plan;
         if let Some(n)=req.preset {a.tareas.boss_hunt.preset=n;}
         a.touch_profile_saved_at();
@@ -1496,6 +1502,16 @@ async fn api_instancia_rol(
         } else {
             None
         };
+        if err.is_none() && req.buscar_jefes==Some(true) && cloned.collective_id.is_some()
+            && cloned.tareas.operaciones.buscar && cloned.tareas.boss_hunt.zona_busqueda.is_some() && cloned.capabilities.can_scout(){
+            for other in st.accounts.values_mut().filter(|a|a.id!=id && a.collective_id==cloned.collective_id && a.server_id==cloned.server_id){
+                if other.tareas.operaciones.buscar && other.capabilities.can_scout(){
+                    other.tareas.operaciones.buscar=false;
+                    other.tareas.boss_hunt.activa=false;
+                    other.touch_profile_saved_at();
+                }
+            }
+        }
         (cloned.nombre, cloned.capabilities, cloned.rally_role, cloned.collective_id, err)
     };
     eng.save_store().await;
