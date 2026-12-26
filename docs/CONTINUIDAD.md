@@ -34,6 +34,8 @@ Se consolidaron los campos duplicados del panel: la zona de búsqueda se mantien
 
 Versión 0.2.0.
 
+Se creó el instalador limpio `dist/Arista-Bot-Setup-v0.2.0.exe` y una copia portátil en `Documentos/Arista Bot v0.2.0`. La instalación de prueba quedó con cero cuentas, cero colectivos, sin perfiles preestablecidos y con `dry_run=true`. También creó accesos directos seguros de inicio.
+
 Se actualizó el estilo general hacia una consola oscura compacta inspirada en las referencias Evonex: barra lateral estrecha, tarjetas de instancia más pequeñas, cuatro columnas en escritorio y botones de acción reducidos sin cambiar las funciones.
 
 Se añadieron en Guerra desplegables independientes para general principal, general asistente, configuración militar y configuración de servicio. La configuración se guarda por cuenta sin mezclar ambos apartados.
