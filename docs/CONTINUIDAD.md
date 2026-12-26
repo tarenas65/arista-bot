@@ -47,6 +47,7 @@ Falta validar visualmente el diseño consolidado y revisar TOM FARM del colectiv
 ## Lista final
 
 ### Cambios terminados
+- Se añadió al desplegable de Rallies y al Panel por cuenta la opción «Buscador de jefes», junto a Iniciador, Se une a rally y Desactivada.
 - Versión v0.2.0 compilada, etiquetada y publicada.
 - Diseño compacto inspirado en Evonex.
 - Campos duplicados retirados y generales por cuenta separados.

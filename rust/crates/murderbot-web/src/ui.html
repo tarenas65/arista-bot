@@ -837,6 +837,7 @@ const I18N = {
     page_rallies: "Rally Management · Manual Join (Bot)", page_bosses: "Collectives & Boss Hunting", page_boss_acc: "🐉 Bosses by account", page_gather: "⛏ Farming · Resource Gathering",
     page_defense: "Shields, Gathering, Stamina & T1", page_templates: "Templates (540×960)", page_logs: "Live Logs",
     role_main: "👑 Main", role_rally_setter: "🐉 Rally Leader", role_farm: "🌾 Rally Farm",
+    role_scout: "🔭 Boss Scout", role_setter: "🐉 Rally Setter", role_joiner: "⚡ Rally Joiner", role_disabled: "⏸ Disabled",
     role_gatherer: "⛏ Gatherer", role_trainer: "🐎 T1 Trainer", role_custom: "⚙ Custom",
     task_rally: "Rallies", task_boss_hunt: "Bosses", task_recolectar: "Gather", task_escudo: "Shield",
     task_estamina: "Stamina", task_ayuda: "Help", task_diarias: "Dailies", task_recaudar: "Levy",
@@ -898,6 +899,7 @@ const I18N = {
     page_rallies: "⚔ Rallies · Unión manual", page_bosses: "🛡 Colectivos 239/397", page_boss_acc: "🐉 Jefes y Entidades", page_gather: "⛏ Farmeo",
     page_defense: "🛡 Escudos y T1", page_templates: "🖼 Plantillas", page_logs: "📜 Actividad",
     role_main: "👑 Principal", role_rally_setter: "🐉 Líder Rally", role_farm: "🌾 Granja",
+    role_scout: "🔭 Buscador de jefes", role_setter: "🐉 Iniciador rally", role_joiner: "⚡ Se une a rally", role_disabled: "⏸ Desactivada",
     role_gatherer: "⛏ Recolector", role_trainer: "🐎 Entrenador T1", role_custom: "⚙ Personal",
     task_rally: "Rallies", task_boss_hunt: "Jefes", task_recolectar: "Farmeo", task_escudo: "Escudo",
     task_estamina: "Estamina", task_ayuda: "Ayuda", task_diarias: "Diarias", task_recaudar: "Recaudar",
@@ -931,6 +933,7 @@ const t = k => (I18N[UI_LANG] && I18N[UI_LANG][k]) || I18N.es[k] || I18N.en[k] |
 function roleLabel(r) { return t("role_" + r); }
 function taskLabel(k) { return t("task_" + k); }
 const ROLE_KEYS = ["main","rally_setter","farm","gatherer","trainer","custom"];
+const RALLY_ROLE_KEYS = ["scout","setter","joiner","disabled"];
 const TASK_KEYS = ["rally","boss_hunt","recolectar","escudo","estamina","ayuda","diarias","recaudar","belleza","entrenar","mercado","cofres","ruleta"];
 const QUICK_PILLS = ["estamina","diarias","ayuda","ruleta","belleza","recaudar","entrenar","mercado","cofres","escudo"];
 
@@ -1503,7 +1506,7 @@ function rallyOptions(c, target) {
 function renderRallies(insts) {
   $("#rallyTable").innerHTML = insts.map(({config: a, runtime: r}) => `<tr>
     <td><strong>${esc(a.nombre)}</strong><br><button class="ant-btn ant-btn-sm" onclick="goPage('overview',document.querySelector('.ant-menu-item'));if(editId!=='${a.id}')abrirAjustes('${a.id}');tabKey='rally';renderOverview(STATE.instancias);document.querySelector('.acc-card.editing')?.scrollIntoView()">${a.tareas.rally.modo_seleccion==="manual_t1"?"Manual T1":"Preset"} · ${UI_LANG==="es"?"Ajustes":"Settings"}</button><div style="font-size:11px;color:var(--ant-text-ter)">:${a.puerto}</div></td>
-    <td><select onchange="cambiarRol('${a.id}', this.value)">${ROLE_KEYS.map(k=>`<option value="${k}" ${a.rol===k?"selected":""}>${roleLabel(k)}</option>`).join("")}</select></td>
+    <td><select title="Rol dentro del colectivo" onchange="setInstanceRallyRole('${a.id}', this.value)">${RALLY_ROLE_KEYS.map(k=>`<option value="${k}" ${a.rally_role===k?"selected":""}>${t("role_"+k)}</option>`).join("")}</select></td>
     <td>${swBtn(a.tareas.rally.activa, `patchTask('${a.id}','rally',{activa:${!a.tareas.rally.activa}})`, true)}</td>
     <td title="${UI_LANG==='es'?'Usar el Auto-Join ya activo en Evony y pausar la unión manual. No compra ni activa la tarjeta.':'Rely on existing Evony Auto-Join and pause manual joins. No card purchases or activation.'}">
       ${swBtn(a.tareas.rally.use_builtin_autojoin, `setAutojoin('${a.id}',${!a.tareas.rally.use_builtin_autojoin})`)}
@@ -3202,6 +3205,11 @@ async function aplicarGranjas() {
 }
 async function cambiarModo(id, modo) { await post(`/api/modo/${id}/${modo}`); toast(t("t_mode") + modo); refrescar(); }
 async function cambiarRol(id, rol) { await post(`/api/rol/${id}/${rol}`); toast(t("t_role") + roleLabel(rol)); refrescar(); }
+async function setInstanceRallyRole(id, role) {
+  const r = await post(`/api/instancia/rol/${encodeURIComponent(id)}`, {rally_role: role});
+  toast(r.ok ? `Rol guardado: ${roleLabel(role)}` : (r.error || "Error guardando rol"));
+  if(r.ok) await refrescar();
+}
 async function accion(a, id) { await post(`/api/accion/${a}/${id}`); refrescar(); }
 async function todas(a) { await post(`/api/todas/${a}`); toast(a === "iniciar" ? t("t_started_all") : t("t_stopped_all")); refrescar(); }
 async function probar(id) { const r = await post(`/api/probar/${id}`); toast(r.ok ? "✔ ADB TCP OK" : "⚠ " + (r.error || "Error")); refrescar(); }
@@ -3661,6 +3669,11 @@ function renderInstanceTabsPage(insts) {
           <label class="field-grp">Tipo de cuenta
             <select onchange="cambiarRol('${a.id}', this.value)">
               ${ROLE_KEYS.map(k => `<option value="${k}" ${a.rol===k?'selected':''}>${roleLabel(k)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="field-grp">Rol en rallies
+            <select onchange="setInstanceRallyRole('${a.id}', this.value)">
+              ${RALLY_ROLE_KEYS.map(k => `<option value="${k}" ${a.rally_role===k?'selected':''}>${t("role_"+k)}</option>`).join("")}
             </select>
           </label>
           <button class="ant-btn" style="align-self:flex-end" onclick="seleccionarInstSubTab('perfil')">📁 Perfil y Preestablecido</button>
