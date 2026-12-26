@@ -55,6 +55,11 @@ Falta validar visualmente el diseño consolidado y revisar TOM FARM del colectiv
 - Ejecutable con icono y accesos directos.
 - Instalador NSIS limpio probado sin cuentas ni colectivos.
 
+### Estado real actual
+- El 26 de diciembre se activaron las nueve cuentas en modo real y `dry_run=false`.
+- Se arrancó `release/arista-bot.exe` con `--live --start-all --no-browser`.
+- Se conservaron copias de seguridad de `accounts_rust.json` y de la copia release antes del cambio.
+
 ### Pendiente manual
 - Validar el diseño y el guardado por cuenta.
 - Configurar TOM FARM sin iniciar rallies.
